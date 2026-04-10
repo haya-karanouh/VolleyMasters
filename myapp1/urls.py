@@ -1,63 +1,30 @@
 from django.urls import path
-from django.contrib.auth import views as auth_views
 from . import views
-from .forms import StyledSetPasswordForm
 
 urlpatterns = [
-    # Home + auth
     path('', views.home_view, name='home'),
     path('login/', views.login_view, name='login'),
     path('signup/', views.signup_view, name='signup'),
     path('logout/', views.logout_view, name='logout'),
+    path('edit-profile/', views.edit_profile_view, name='edit_profile'),
 
-    # Password reset
-    path(
-        'password-reset/',
-        auth_views.PasswordResetView.as_view(
-            template_name='myapp1/password_reset_form.html',
-            email_template_name='myapp1/password_reset_email.html',
-            subject_template_name='myapp1/password_reset_subject.txt',
-        ),
-        name='password_reset'
-    ),
-    path(
-        'password-reset/done/',
-        auth_views.PasswordResetDoneView.as_view(
-            template_name='myapp1/password_reset_done.html',
-        ),
-        name='password_reset_done'
-    ),
-    path(
-    'reset/<uidb64>/<token>/',
-    auth_views.PasswordResetConfirmView.as_view(
-        template_name='myapp1/password_reset_confirm.html',
-        form_class=StyledSetPasswordForm,
-    ),
-    name='password_reset_confirm'
-    ),
-    path(
-        'reset/done/',
-        auth_views.PasswordResetCompleteView.as_view(
-            template_name='myapp1/password_reset_complete.html',
-        ),
-        name='password_reset_complete'
-    ),
-
-    # Sprint 1 / roster pages
     path('players-roster/', views.players_roster_view, name='players_roster'),
     path('admin-panel/', views.admin_panel_view, name='admin_panel'),
+    path('admin-panel/users/<int:user_id>/role/', views.update_user_role_view, name='update_user_role'),
     path('admin-panel/users/<int:user_id>/deactivate/', views.deactivate_user_view, name='deactivate_user'),
+    path('admin-panel/courts/<int:court_id>/availability/', views.update_court_availability_view, name='update_court_availability'),
 
-    # Other pages
     path('attendance/', views.attendance_view, name='attendance'),
     path('booking/', views.booking_view, name='booking'),
     path('announcements/', views.announcements_view, name='announcements'),
     path('announcements/<int:announcement_id>/edit/', views.edit_announcement_view, name='edit_announcement'),
     path('announcements/<int:announcement_id>/archive/', views.archive_announcement_view, name='archive_announcement'),
     path('dashboard/', views.dashboard_view, name='dashboard'),
+    path('games/<int:game_id>/cancel/', views.cancel_game_view, name='cancel_game'),
+    path('games/<int:game_id>/delete/', views.delete_game_view, name='delete_game'),
+    path('games/<int:game_id>/lineup/', views.game_lineup_view, name='game_lineup'),
     path('court-visualization/', views.court_visualization_view, name='court_visualization'),
 
-    # Existing CRUD pages
     path('player-list/', views.player_list, name='player_list'),
     path('add/', views.add_player, name='add_player'),
     path('update/<int:player_id>/', views.update_player, name='update_player'),

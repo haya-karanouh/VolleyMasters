@@ -1,0 +1,71 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}VolleyMasters - Game Lineup{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' %}
+
+    <main class="inner-page-content">
+        <h1 class="players-page-title">Game Lineup</h1>
+        <p class="players-page-subtitle">
+            {{ game.team_name }} vs {{ game.opponent }} on {{ game.match_date }}
+        </p>
+
+        <section class="content-card">
+            <div class="announcement-heading-row">
+                <h2 class="section-title">Lineup Details</h2>
+                <span class="small-pill active-pill">{{ game.status }}</span>
+            </div>
+
+            <p style="margin-bottom: 18px;">
+                Court: {{ game.court|default:"No court assigned" }} |
+                Time: {{ game.start_time|time:"H:i" }} - {{ game.end_time|time:"H:i" }}
+            </p>
+
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Player</th>
+                            <th>Position</th>
+                            <th>Jersey</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in lineup_entries %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ entry.player.name }}</td>
+                            <td>{{ entry.assigned_position }}</td>
+                            <td>
+                                {% if entry.jersey_snapshot %}
+                                #{{ entry.jersey_snapshot }}
+                                {% else %}
+                                --
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4">No active players from this team are currently assigned to the lineup.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="players-add-wrap">
+                <a href="{% url 'dashboard' %}" class="vm-btn-outline">Back to Dashboard</a>
+            </div>
+        </section>
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='dashboard' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}

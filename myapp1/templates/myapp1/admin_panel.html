@@ -4,11 +4,11 @@
 
 {% block body %}
 <div class="app-page">
-    {% include 'myapp1/includes/app_topbar.html' with menu_button_text='Menu' %}
+    {% include 'myapp1/includes/app_topbar.html' %}
 
     <main class="inner-page-content">
         <h1 class="players-page-title">Admin Panel</h1>
-        <p class="players-page-subtitle">Deactivate inactive accounts so they cannot access the system.</p>
+        <p class="players-page-subtitle">Manage users, teams, courts, and court availability.</p>
 
         <section class="admin-card">
             <h2 class="admin-card-title">User Management</h2>
@@ -21,7 +21,8 @@
                             <th>Email</th>
                             <th>Role</th>
                             <th>Status</th>
-                            <th>Action</th>
+                            <th>Role Action</th>
+                            <th>Account Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -32,10 +33,8 @@
                             <td>
                                 {% if user_account.is_superuser %}
                                 Super Admin
-                                {% elif user_account.is_staff %}
-                                Admin
                                 {% else %}
-                                Coach
+                                {{ user_account.profile.role }}
                                 {% endif %}
                             </td>
                             <td>
@@ -43,6 +42,21 @@
                                 <span class="status-active">Active</span>
                                 {% else %}
                                 <span class="status-injured">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if user_account != request.user and not user_account.is_superuser %}
+                                <form method="post" action="{% url 'update_user_role' user_account.id %}" class="inline-action-form">
+                                    {% csrf_token %}
+                                    <select name="role" class="role-select">
+                                        {% for value, label in role_choices %}
+                                        <option value="{{ value }}" {% if user_account.profile.role == value %}selected{% endif %}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" class="small-outline-btn">Save Role</button>
+                                </form>
+                                {% else %}
+                                <span class="admin-note">Protected</span>
                                 {% endif %}
                             </td>
                             <td>
@@ -60,7 +74,129 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="5">No users found.</td>
+                            <td colspan="6">No users found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="two-column-layout">
+            <section class="content-card">
+                <h2 class="section-title">Create Team</h2>
+                <form method="post" class="auth-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_team">
+
+                    <div class="form-group">
+                        <label for="{{ team_form.name.id_for_label }}">Team Name</label>
+                        {{ team_form.name }}
+                        {{ team_form.name.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ team_form.description.id_for_label }}">Description</label>
+                        {{ team_form.description }}
+                        {{ team_form.description.errors }}
+                    </div>
+
+                    <button type="submit" class="vm-btn-outline auth-btn">Create Team</button>
+                </form>
+
+                <div class="session-list" style="margin-top: 24px;">
+                    {% for team in teams %}
+                    <div class="session-item booking-item">
+                        <div>
+                            <strong>{{ team.name }}</strong>
+                            <p>{{ team.description|default:"No description yet." }}</p>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="empty-state-card">
+                        <p>No teams created yet.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="content-card">
+                <h2 class="section-title">Create Court</h2>
+                <form method="post" class="auth-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_court">
+
+                    <div class="form-group">
+                        <label for="{{ court_form.name.id_for_label }}">Court Name</label>
+                        {{ court_form.name }}
+                        {{ court_form.name.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ court_form.location.id_for_label }}">Location</label>
+                        {{ court_form.location }}
+                        {{ court_form.location.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ court_form.notes.id_for_label }}">Notes</label>
+                        {{ court_form.notes }}
+                        {{ court_form.notes.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            {{ court_form.is_available }}
+                            Court is available
+                        </label>
+                    </div>
+
+                    <button type="submit" class="vm-btn-outline auth-btn">Create Court</button>
+                </form>
+            </section>
+        </div>
+
+        <section class="admin-card">
+            <h2 class="admin-card-title">Update Court Availability</h2>
+
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Court</th>
+                            <th>Location</th>
+                            <th>Current Availability</th>
+                            <th>Update</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for court in courts %}
+                        <tr>
+                            <td>{{ court.name }}</td>
+                            <td>{{ court.location }}</td>
+                            <td>
+                                {% if court.is_available %}
+                                <span class="status-active">Available</span>
+                                {% else %}
+                                <span class="status-injured">Unavailable</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <form method="post" action="{% url 'update_court_availability' court.id %}" class="inline-action-form">
+                                    {% csrf_token %}
+                                    {% if court.is_available %}
+                                    <input type="hidden" name="is_available" value="false">
+                                    <button type="submit" class="small-outline-btn deactivate-btn">Mark Unavailable</button>
+                                    {% else %}
+                                    <input type="hidden" name="is_available" value="true">
+                                    <button type="submit" class="small-outline-btn">Mark Available</button>
+                                    {% endif %}
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4">No courts created yet.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -69,7 +205,7 @@
         </section>
     </main>
 
-    {% include 'myapp1/includes/menu_overlay.html' with active_page='admin_panel' close_button_text='Close' %}
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='admin_panel' %}
 </div>
 {% endblock %}
 
