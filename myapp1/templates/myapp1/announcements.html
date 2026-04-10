@@ -1,0 +1,94 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}VolleyMasters - Announcements{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' with menu_button_text='Menu' %}
+
+    <main class="inner-page-content">
+        <h1 class="players-page-title">Team News</h1>
+        <p class="players-page-subtitle">Create updates, schedule changes, and reminders for your team.</p>
+
+        <div class="two-column-layout">
+            <section class="content-card">
+                <h2 class="section-title">Create Announcement</h2>
+
+                <form method="post" class="auth-form announcement-form">
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                    <div class="form-errors">
+                        {{ form.non_field_errors }}
+                    </div>
+                    {% endif %}
+
+                    <div class="form-group">
+                        <label for="{{ form.title.id_for_label }}">Title</label>
+                        {{ form.title }}
+                        {{ form.title.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.category.id_for_label }}">Category</label>
+                        {{ form.category }}
+                        {{ form.category.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.team_name.id_for_label }}">Team</label>
+                        {{ form.team_name }}
+                        {{ form.team_name.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.message.id_for_label }}">Message</label>
+                        {{ form.message }}
+                        {{ form.message.errors }}
+                    </div>
+
+                    <button type="submit" class="vm-btn-outline auth-btn">Share Announcement</button>
+                </form>
+            </section>
+
+            <section class="content-card">
+                <h2 class="section-title">Shared Updates</h2>
+
+                {% for announcement in announcements %}
+                <div class="announcement-card">
+                    <div class="announcement-heading-row">
+                        <h3>{{ announcement.title }}</h3>
+                        <span class="small-pill active-pill">{{ announcement.category }}</span>
+                    </div>
+                    <p class="announcement-meta">
+                        {{ announcement.created_at|date:"F j, Y" }} at {{ announcement.created_at|time:"g:i A" }}
+                        | {{ announcement.team_name }}
+                        | Posted by {{ announcement.author.get_full_name|default:announcement.author.username }}
+                    </p>
+                    <p>{{ announcement.message }}</p>
+                    {% if announcement.author == request.user %}
+                    <div class="announcement-actions">
+                        <a href="{% url 'edit_announcement' announcement.id %}" class="small-outline-btn">Edit</a>
+                        <form method="post" action="{% url 'archive_announcement' announcement.id %}">
+                            {% csrf_token %}
+                            <button type="submit" class="small-outline-btn archive-btn">Archive</button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <div class="empty-state-card">
+                    <p>No announcements have been shared yet.</p>
+                </div>
+                {% endfor %}
+            </section>
+        </div>
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='announcements' close_button_text='Close' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}

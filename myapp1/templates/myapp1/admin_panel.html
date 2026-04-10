@@ -1,0 +1,78 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}VolleyMasters - Admin Panel{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' with menu_button_text='Menu' %}
+
+    <main class="inner-page-content">
+        <h1 class="players-page-title">Admin Panel</h1>
+        <p class="players-page-subtitle">Deactivate inactive accounts so they cannot access the system.</p>
+
+        <section class="admin-card">
+            <h2 class="admin-card-title">User Management</h2>
+
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user_account in users %}
+                        <tr>
+                            <td>{{ user_account.get_full_name|default:user_account.username }}</td>
+                            <td>{{ user_account.email|default:user_account.username }}</td>
+                            <td>
+                                {% if user_account.is_superuser %}
+                                Super Admin
+                                {% elif user_account.is_staff %}
+                                Admin
+                                {% else %}
+                                Coach
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if user_account.is_active %}
+                                <span class="status-active">Active</span>
+                                {% else %}
+                                <span class="status-injured">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if user_account.is_active and user_account != request.user %}
+                                <form method="post" action="{% url 'deactivate_user' user_account.id %}" class="inline-action-form">
+                                    {% csrf_token %}
+                                    <button type="submit" class="small-outline-btn deactivate-btn">Deactivate</button>
+                                </form>
+                                {% elif user_account == request.user %}
+                                <span class="admin-note">Current admin</span>
+                                {% else %}
+                                <span class="admin-note">No access</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5">No users found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='admin_panel' close_button_text='Close' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}

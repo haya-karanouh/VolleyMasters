@@ -1,0 +1,70 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}VolleyMasters - Players & Roster{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' %}
+
+    <main class="players-page-content">
+        <h1 class="players-page-title">Players &amp; Roster</h1>
+        <p class="players-page-subtitle">Manage player profiles and team rosters</p>
+
+        <div class="players-grid">
+            {% for player in players %}
+            <div class="player-card">
+                <div class="player-card-top">
+                    <div class="player-icon">👤</div>
+                    <span class="{% if player.status == 'Active' %}status-active{% else %}status-injured{% endif %}">
+                        {{ player.status }}
+                    </span>
+                </div>
+
+                <h3 class="player-card-name">{{ player.name }}</h3>
+                <p class="player-card-position">{{ player.position }}</p>
+
+                <div class="player-card-divider"></div>
+
+                <div class="player-card-meta">
+                    <div class="meta-block">
+                        <span class="meta-label">Jersey</span>
+                        <p class="meta-value">
+                            {% if player.jersey_number %}
+                                #{{ player.jersey_number }}
+                            {% else %}
+                                --
+                            {% endif %}
+                        </p>
+                    </div>
+
+                    <div class="meta-block meta-block-right">
+                        <span class="meta-label">Team</span>
+                        <p class="meta-value">{{ player.team_name }}</p>
+                    </div>
+                </div>
+
+                <div class="player-card-actions">
+                    <a href="{% url 'update_player' player.id %}" class="player-card-btn">Edit</a>
+                    <a href="{% url 'delete_player' player.id %}" class="player-card-btn delete-card-btn">Delete</a>
+                </div>
+            </div>
+            {% empty %}
+            <div class="empty-state-card">
+                <p>No players found yet.</p>
+                <a href="{% url 'add_player' %}" class="vm-btn-outline">Add First Player</a>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="players-add-wrap">
+            <a href="{% url 'add_player' %}" class="vm-btn-outline">Add New Player</a>
+        </div>
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='players_roster' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}

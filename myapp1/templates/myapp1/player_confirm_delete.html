@@ -1,0 +1,27 @@
+{% extends 'myapp1/base.html' %}
+{% load static %}
+
+{% block title %}Delete Player - VolleyMasters{% endblock %}
+
+{% block body %}
+<div class="auth-page">
+    <div class="auth-box">
+        <div class="auth-logo-panel">
+            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="auth-logo">
+        </div>
+
+        <div class="auth-form-panel">
+            <h1 class="auth-title">Delete Player</h1>
+            <p class="delete-message">
+                Are you sure you want to delete <strong>{{ player.name }}</strong>?
+            </p>
+
+            <form method="post" class="delete-form-wrap">
+                {% csrf_token %}
+                <button type="submit" class="vm-btn-outline auth-btn delete-confirm-btn">Yes, Delete</button>
+                <a href="{% url 'players_roster' %}" class="vm-btn-outline auth-btn cancel-btn">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

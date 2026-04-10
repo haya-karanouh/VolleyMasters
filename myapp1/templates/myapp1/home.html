@@ -1,0 +1,44 @@
+{% extends 'myapp1/base.html' %}
+{% load static %}
+
+{% block title %}VolleyMasters{% endblock %}
+
+{% block body %}
+<div class="home-page">
+    <div class="home-bg"></div>
+    <div class="home-overlay"></div>
+
+    <div class="home-content">
+        <header class="home-header">
+            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="home-logo">
+            <button class="menu-btn" type="button" onclick="openMenu()">☰</button>
+        </header>
+
+        <section class="hero-section">
+            <h1 class="hero-title">
+                Where<br>
+                Volleyball<br>
+                Meets<br>
+                <span>Smart<br>Management</span>
+            </h1>
+
+            <p class="hero-subtitle">
+                The all-in-one platform for club operations, player development, and revenue growth.
+            </p>
+
+            {% if not request.user.is_authenticated %}
+            <div class="hero-buttons">
+                <a href="{% url 'signup' %}" class="vm-btn-outline">Sign in</a>
+                <a href="{% url 'login' %}" class="vm-btn-outline">Login</a>
+            </div>
+            {% endif %}
+        </section>
+    </div>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='home' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Voley Player List</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+        }
+        h1 {
+            color: #1e3a8a;
+        }
+        a.button {
+            display: inline-block;
+            padding: 8px 14px;
+            margin-bottom: 20px;
+            background-color: #2563eb;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+        table, th, td {
+            border: 1px solid #ccc;
+        }
+        th, td {
+            padding: 10px;
+            text-align: left;
+        }
+        th {
+            background-color: #f3f4f6;
+        }
+        .action-links a {
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Voley Player List</h1>
+
+    <a class="button" href="{% url 'add_player' %}">Add New Player</a>
+
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Date Joined</th>
+            <th>Position</th>
+            <th>Salary</th>
+            <th>Contact Person</th>
+            <th>Actions</th>
+        </tr>
+
+        {% for player in players %}
+        <tr>
+            <td>{{ player.id }}</td>
+            <td>{{ player.name }}</td>
+            <td>{{ player.dateJoined }}</td>
+            <td>{{ player.position }}</td>
+            <td>{{ player.salary }}</td>
+            <td>{{ player.contactPerson }}</td>
+            <td class="action-links">
+                <a href="{% url 'update_player' player.id %}">Update</a>
+                <a href="{% url 'delete_player' player.id %}">Delete</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="7">No players found.</td>
+        </tr>
+        {% endfor %}
+    </table>
+</body>
+</html>

@@ -1,6 +1,15 @@
+<<<<<<< HEAD
 __pycache__/
 *.pyc
 db.sqlite3
 .git/
 .venv/
 env/
+=======
+my_env
+__pycache__
+*.pyc
+db.sqlite3
+.git
+.gitignore
+>>>>>>> fb5d73b950e7ee172908c298c4006d22354be3b5

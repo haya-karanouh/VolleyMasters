@@ -1,0 +1,69 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}VolleyMasters - Attendance{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' %}
+
+    <main class="inner-page-content">
+        <h1 class="players-page-title">Attendance Overview</h1>
+        <p class="players-page-subtitle">Track team presence and participation trends across practices.</p>
+
+        <section class="section-block">
+            <h2 class="section-title">This Week</h2>
+            <div class="stats-grid four-cols">
+                <div class="stat-box compact">
+                    <span class="stat-label">Total Sessions</span>
+                    <h3>8</h3>
+                </div>
+                <div class="stat-box compact">
+                    <span class="stat-label">Avg Attendance</span>
+                    <h3>94%</h3>
+                </div>
+                <div class="stat-box compact">
+                    <span class="stat-label">Late Arrivals</span>
+                    <h3>3</h3>
+                </div>
+                <div class="stat-box compact">
+                    <span class="stat-label">Excused Absences</span>
+                    <h3>2</h3>
+                </div>
+            </div>
+        </section>
+
+        <section class="section-block">
+            <h2 class="section-title">Recent Attendance</h2>
+            <div class="attendance-list">
+                <div class="attendance-item">
+                    <div>
+                        <strong>Varsity A - Morning Practice</strong>
+                        <p>April 8, 2026</p>
+                    </div>
+                    <span class="small-pill active-pill">96%</span>
+                </div>
+                <div class="attendance-item">
+                    <div>
+                        <strong>JV Team - Evening Practice</strong>
+                        <p>April 7, 2026</p>
+                    </div>
+                    <span class="small-pill active-pill">91%</span>
+                </div>
+                <div class="attendance-item">
+                    <div>
+                        <strong>U17-Club - Skills Session</strong>
+                        <p>April 6, 2026</p>
+                    </div>
+                    <span class="small-pill active-pill">95%</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='attendance' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}
