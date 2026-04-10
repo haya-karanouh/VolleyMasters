@@ -1,0 +1,130 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VolleyMasters - Admin Panel</title>
+    <link rel="stylesheet" href="{% static 'myapp1/css/style.css' %}">
+</head>
+<body>
+    <div class="app-page">
+        <header class="app-topbar">
+            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="topbar-logo">
+            <button class="topbar-menu-btn" type="button" onclick="openMenu()">☰</button>
+        </header>
+
+        <main class="inner-page-content">
+            <h1 class="players-page-title">Admin Panel</h1>
+            <p class="players-page-subtitle">Manage users, roles, and system activity</p>
+
+            <section class="admin-card">
+                <h2 class="admin-card-title">User Management</h2>
+
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Email</th>
+                                <th>Role</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Mark Garcia</td>
+                                <td>mark23@team.com</td>
+                                <td>
+                                    <select class="role-select">
+                                        <option selected>Admin</option>
+                                        <option>Coach</option>
+                                        <option>Player</option>
+                                    </select>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Ashley Williams</td>
+                                <td>ashley12@team.com</td>
+                                <td>
+                                    <select class="role-select">
+                                        <option>Admin</option>
+                                        <option selected>Coach</option>
+                                        <option>Player</option>
+                                    </select>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Lara Garcia</td>
+                                <td>lara01@team.com</td>
+                                <td>
+                                    <select class="role-select">
+                                        <option>Admin</option>
+                                        <option>Coach</option>
+                                        <option selected>Player</option>
+                                    </select>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Tom Wilson</td>
+                                <td>tom45@team.com</td>
+                                <td>
+                                    <select class="role-select">
+                                        <option>Admin</option>
+                                        <option selected>Coach</option>
+                                        <option>Player</option>
+                                    </select>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Jack Ramsy</td>
+                                <td>jack54@team.com</td>
+                                <td>
+                                    <select class="role-select">
+                                        <option>Admin</option>
+                                        <option>Coach</option>
+                                        <option selected>Player</option>
+                                    </select>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Charles Williams</td>
+                                <td>chales23@team.com</td>
+                                <td>
+                                    <select class="role-select">
+                                        <option>Admin</option>
+                                        <option>Coach</option>
+                                        <option selected>Player</option>
+                                    </select>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+
+        <div id="menuOverlay" class="menu-overlay">
+            <button class="close-menu-btn" type="button" onclick="closeMenu()">✕</button>
+            <nav class="menu-overlay-nav">
+                <a href="{% url 'home' %}" class="menu-link">Main</a>
+                <a href="{% url 'dashboard' %}" class="menu-link">Dashboard</a>
+                <a href="{% url 'court_visualization' %}" class="menu-link">Court Visualization</a>
+                <a href="{% url 'players_roster' %}" class="menu-link">Teams</a>
+                <a href="{% url 'booking' %}" class="menu-link">Booking</a>
+                <a href="{% url 'announcements' %}" class="menu-link">Announcements</a>
+                <a href="{% url 'attendance' %}" class="menu-link">Attendance</a>
+                <a href="{% url 'admin_panel' %}" class="menu-link active-menu-link">Admin Panel</a>
+            </nav>
+        </div>
+    </div>
+
+    <script>
+        function openMenu() {
+            document.getElementById("menuOverlay").classList.add("show-menu");
+        }
+        function closeMenu() {
+            document.getElementById("menuOverlay").classList.remove("show-menu");
+        }
+    </script>
+</body>
+</html>

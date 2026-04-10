@@ -1,0 +1,72 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VolleyMasters</title>
+    <link rel="stylesheet" href="{% static 'myapp1/css/style.css' %}">
+</head>
+<body>
+    <div class="home-page">
+        <div class="home-bg"></div>
+        <div class="home-overlay"></div>
+
+        <div class="home-content">
+            <header class="home-header">
+                <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="home-logo">
+                <button class="menu-btn" type="button" onclick="openMenu()">☰</button>
+            </header>
+
+            <section class="hero-section">
+                <h1 class="hero-title">
+                    Where<br>
+                    Volleyball<br>
+                    Meets<br>
+                    <span>Smart<br>Management</span>
+                </h1>
+
+                <p class="hero-subtitle">
+                    The all-in-one platform for club operations, player development, and revenue growth.
+                </p>
+
+                {% if not is_logged_in %}
+                <div class="hero-buttons">
+                    <a href="{% url 'signup' %}" class="vm-btn-outline">Sign in</a>
+                    <a href="{% url 'login' %}" class="vm-btn-outline">Login</a>
+                </div>
+                {% endif %}
+            </section>
+        </div>
+
+        <div id="menuOverlay" class="menu-overlay">
+            <button class="close-menu-btn" type="button" onclick="closeMenu()">✕</button>
+
+            <nav class="menu-overlay-nav">
+                <a href="{% url 'home' %}" class="menu-link active-menu-link">Main</a>
+                <a href="{% url 'dashboard' %}" class="menu-link">Dashboard</a>
+                <a href="{% url 'court_visualization' %}" class="menu-link">Court Visualization</a>
+                <a href="{% url 'players_roster' %}" class="menu-link">Teams</a>
+                <a href="{% url 'booking' %}" class="menu-link">Booking</a>
+                <a href="{% url 'announcements' %}" class="menu-link">Announcements</a>
+                <a href="{% url 'attendance' %}" class="menu-link">Attendance</a>
+                <a href="{% url 'admin_panel' %}" class="menu-link">Admin Panel</a>
+
+                {% if is_logged_in %}
+                <a href="{% url 'logout' %}" class="menu-link logout-menu-link">Log Out</a>
+                {% endif %}
+            </nav>
+        </div>
+    </div>
+
+    <script>
+        function openMenu() {
+            document.getElementById("menuOverlay").classList.add("show-menu");
+        }
+
+        function closeMenu() {
+            document.getElementById("menuOverlay").classList.remove("show-menu");
+        }
+    </script>
+</body>
+</html>

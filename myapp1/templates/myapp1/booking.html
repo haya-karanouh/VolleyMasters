@@ -1,0 +1,108 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VolleyMasters - Attendance</title>
+    <link rel="stylesheet" href="{% static 'myapp1/css/style.css' %}">
+</head>
+<body>
+    <div class="app-page">
+        <header class="app-topbar">
+            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="topbar-logo">
+            <button class="topbar-menu-btn" type="button" onclick="openMenu()">☰</button>
+        </header>
+
+        <main class="inner-page-content">
+            <h1 class="players-page-title">Attendance</h1>
+            <p class="players-page-subtitle">Track session attendance</p>
+
+            <div class="stats-grid three-cols">
+                <div class="stat-box">
+                    <span class="stat-label">Sessions This Week</span>
+                    <h3>3</h3>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Average Attendance</span>
+                    <h3>78%</h3>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Current Rate</span>
+                    <h3>67%</h3>
+                </div>
+            </div>
+
+            <div class="two-column-layout">
+                <section class="content-card">
+                    <div class="section-title-row">
+                        <h2 class="section-title">Recent Sessions</h2>
+                        <a href="#" class="small-outline-btn">Create Session</a>
+                    </div>
+
+                    <div class="session-list">
+                        <div class="session-item">
+                            <div>
+                                <strong>Practice</strong>
+                                <p>01-03-2026</p>
+                            </div>
+                            <a href="#" class="small-outline-btn">View</a>
+                        </div>
+                        <div class="session-item">
+                            <div>
+                                <strong>Match</strong>
+                                <p>06-03-2026</p>
+                            </div>
+                            <a href="#" class="small-outline-btn">View</a>
+                        </div>
+                        <div class="session-item">
+                            <div>
+                                <strong>Practice</strong>
+                                <p>15-03-2026</p>
+                            </div>
+                            <a href="#" class="small-outline-btn">View</a>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="content-card">
+                    <h2 class="section-title">Mark Attendance - March 1 Practice</h2>
+
+                    <div class="attendance-list">
+                        <div class="attendance-item"><span>Mark Garcia</span><span class="status-active">Present</span></div>
+                        <div class="attendance-item"><span>Ashley Williams</span><span class="status-injured">Absent</span></div>
+                        <div class="attendance-item"><span>Lara Garcia</span><span class="status-active">Present</span></div>
+                        <div class="attendance-item"><span>Tom Wilson</span><span class="status-active">Present</span></div>
+                        <div class="attendance-item"><span>Jack Ramsy</span><span class="status-active">Present</span></div>
+                        <div class="attendance-item"><span>Charles Williams</span><span class="status-active">Present</span></div>
+                        <div class="attendance-item"><span>Sami Martinez</span><span class="status-injured">Absent</span></div>
+                    </div>
+                </section>
+            </div>
+        </main>
+
+        <div id="menuOverlay" class="menu-overlay">
+            <button class="close-menu-btn" type="button" onclick="closeMenu()">✕</button>
+            <nav class="menu-overlay-nav">
+                <a href="{% url 'home' %}" class="menu-link">Main</a>
+                <a href="{% url 'dashboard' %}" class="menu-link">Dashboard</a>
+                <a href="{% url 'court_visualization' %}" class="menu-link">Court Visualization</a>
+                <a href="{% url 'players_roster' %}" class="menu-link">Teams</a>
+                <a href="{% url 'booking' %}" class="menu-link">Booking</a>
+                <a href="{% url 'announcements' %}" class="menu-link">Announcements</a>
+                <a href="{% url 'attendance' %}" class="menu-link active-menu-link">Attendance</a>
+                <a href="{% url 'admin_panel' %}" class="menu-link">Admin Panel</a>
+            </nav>
+        </div>
+    </div>
+
+    <script>
+        function openMenu() {
+            document.getElementById("menuOverlay").classList.add("show-menu");
+        }
+        function closeMenu() {
+            document.getElementById("menuOverlay").classList.remove("show-menu");
+        }
+    </script>
+</body>
+</html>

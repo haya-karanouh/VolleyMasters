@@ -1,0 +1,91 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VolleyMasters - Announcements</title>
+    <link rel="stylesheet" href="{% static 'myapp1/css/style.css' %}">
+</head>
+<body>
+    <div class="app-page">
+        <header class="app-topbar">
+            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="topbar-logo">
+            <button class="topbar-menu-btn" type="button" onclick="openMenu()">☰</button>
+        </header>
+
+        <main class="inner-page-content">
+            <h1 class="players-page-title">Team News</h1>
+            <p class="players-page-subtitle">Stay updated with the latest news, schedule changes, and important reminders.</p>
+
+            <section class="content-card">
+                <div class="search-filter-wrap">
+                    <input type="text" placeholder="Search announcements..." class="vm-input no-icon-input">
+                    <select class="role-select full-width-select">
+                        <option selected>All Categories</option>
+                        <option>Practice</option>
+                        <option>Tournament</option>
+                        <option>Parents</option>
+                    </select>
+                    <a href="#" class="full-width-create-btn">Create Announcement</a>
+                </div>
+            </section>
+
+            <section class="section-block">
+                <h2 class="section-title">Featured Announcements</h2>
+
+                <div class="announcement-card">
+                    <h3>Tournament Registration Deadline Approaching</h3>
+                    <p class="announcement-meta">February 20, 2026 • 5:00 PM</p>
+                    <p>The registration deadline for the Spring Championship Tournament is March 1st. Make sure to submit your forms and payment by this date.</p>
+                    <a href="#" class="announcement-link">Read More</a>
+                </div>
+
+                <div class="announcement-card">
+                    <h3>Tournament Date Changed</h3>
+                    <p class="announcement-meta">February 18, 2026 • 1:00 PM</p>
+                    <p>The tournament scheduled for April 10 has been moved to April 12 due to scheduling conflicts with the venue. All game times remain the same.</p>
+                    <a href="#" class="announcement-link">Read More</a>
+                </div>
+
+                <div class="announcement-card">
+                    <h3>Parents Meeting - February 25</h3>
+                    <p class="announcement-meta">February 10, 2026 • 6:00 PM</p>
+                    <p>Mandatory parent meeting on February 25 at 6:00 PM to discuss tournament schedules, travel arrangements, and volunteer opportunities.</p>
+                    <a href="#" class="announcement-link">Read More</a>
+                </div>
+
+                <div class="announcement-card">
+                    <h3>Extra Practice Session</h3>
+                    <p class="announcement-meta">February 5, 2026 • 11:00 AM</p>
+                    <p>An additional practice session for advanced-level players will be held on February 27 from 7:00 PM to 9:00 PM. Focus will be on tournament preparation.</p>
+                    <a href="#" class="announcement-link">Read More</a>
+                </div>
+            </section>
+        </main>
+
+        <div id="menuOverlay" class="menu-overlay">
+            <button class="close-menu-btn" type="button" onclick="closeMenu()">✕</button>
+            <nav class="menu-overlay-nav">
+                <a href="{% url 'home' %}" class="menu-link">Main</a>
+                <a href="{% url 'dashboard' %}" class="menu-link">Dashboard</a>
+                <a href="{% url 'court_visualization' %}" class="menu-link">Court Visualization</a>
+                <a href="{% url 'players_roster' %}" class="menu-link">Teams</a>
+                <a href="{% url 'booking' %}" class="menu-link">Booking</a>
+                <a href="{% url 'announcements' %}" class="menu-link active-menu-link">Announcements</a>
+                <a href="{% url 'attendance' %}" class="menu-link">Attendance</a>
+                <a href="{% url 'admin_panel' %}" class="menu-link">Admin Panel</a>
+            </nav>
+        </div>
+    </div>
+
+    <script>
+        function openMenu() {
+            document.getElementById("menuOverlay").classList.add("show-menu");
+        }
+        function closeMenu() {
+            document.getElementById("menuOverlay").classList.remove("show-menu");
+        }
+    </script>
+</body>
+</html>

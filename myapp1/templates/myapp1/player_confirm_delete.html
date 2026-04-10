@@ -1,38 +1,32 @@
+{% load static %}
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Delete Player</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 40px;
-        }
-        h1 {
-            color: #b91c1c;
-        }
-        button {
-            padding: 8px 14px;
-            background-color: #dc2626;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-        a {
-            margin-left: 10px;
-            text-decoration: none;
-        }
-    </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delete Player - VolleyMasters</title>
+    <link rel="stylesheet" href="{% static 'myapp1/css/style.css' %}">
 </head>
 <body>
-    <h1>Delete Player</h1>
+    <div class="auth-page">
+        <div class="auth-box">
+            <div class="auth-logo-panel">
+                <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="auth-logo">
+            </div>
 
-    <p>Are you sure you want to delete <strong>{{ player.name }}</strong>?</p>
+            <div class="auth-form-panel">
+                <h1 class="auth-title">Delete Player</h1>
+                <p class="delete-message">
+                    Are you sure you want to delete <strong>{{ player.name }}</strong>?
+                </p>
 
-    <form method="post">
-        {% csrf_token %}
-        <button type="submit">Yes, Delete</button>
-        <a href="{% url 'player_list' %}">Cancel</a>
-    </form>
+                <form method="post" class="delete-form-wrap">
+                    {% csrf_token %}
+                    <button type="submit" class="vm-btn-outline auth-btn delete-confirm-btn">Yes, Delete</button>
+                    <a href="{% url 'players_roster' %}" class="vm-btn-outline auth-btn cancel-btn">Cancel</a>
+                </form>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
