@@ -1,7 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
 
-
 class VoleyPlayer(models.Model):
     STATUS_CHOICES = [
         ('Active', 'Active'),
@@ -113,42 +112,3 @@ class Announcement(models.Model):
 
     def __str__(self):
         return self.title
-
-
-class Game(models.Model):
-    STATUS_CHOICES = [
-        ('Scheduled', 'Scheduled'),
-        ('Cancelled', 'Cancelled'),
-    ]
-
-    coach = models.ForeignKey(User, on_delete=models.CASCADE, related_name='games')
-    team_name = models.CharField(max_length=50)
-    opponent = models.CharField(max_length=100)
-    court = models.CharField(max_length=50, blank=True)
-    match_date = models.DateField()
-    start_time = models.TimeField()
-    end_time = models.TimeField()
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Scheduled')
-    notes = models.TextField(blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ['match_date', 'start_time']
-
-    def __str__(self):
-        return f"{self.team_name} vs {self.opponent}"
-
-
-class GameLineup(models.Model):
-    game = models.ForeignKey(Game, on_delete=models.CASCADE, related_name='lineup_entries')
-    player = models.ForeignKey(VoleyPlayer, on_delete=models.CASCADE, related_name='lineup_entries')
-    assigned_position = models.CharField(max_length=50)
-    jersey_snapshot = models.CharField(max_length=10, blank=True)
-    display_order = models.PositiveIntegerField(default=1)
-
-    class Meta:
-        ordering = ['display_order', 'player__name']
-        unique_together = ('game', 'player')
-
-    def __str__(self):
-        return f"{self.game} - {self.player.name}"

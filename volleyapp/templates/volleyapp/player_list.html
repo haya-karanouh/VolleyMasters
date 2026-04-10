@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Volleyball Players</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f0f4f8; margin: 40px; }
+        h1 { color: #2c3e50; }
+        .btn { border-radius: 6px; padding: 8px 16px; font-size: 14px; text-decoration: none; cursor: pointer; border: none; }
+        .btn-add { background: #27ae60; color: white; display: inline-block; margin-bottom: 20px; }
+        .btn-teams { background: #3498db; color: white; display: inline-block; margin-bottom: 20px; margin-left: 10px; }
+        .btn-edit { background: #2980b9; color: white; }
+        .btn-delete { background: #e74c3c; color: white; }
+        table { border-collapse: collapse; width: 100%; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        th { background: #2c3e50; padding: 14px 16px; color: white; text-align: left; }
+        td { border-bottom: 1px solid #eee; padding: 12px 16px; }
+        tr:hover { background: #f9f9f9; }
+        .no-data { color: #999; text-align: center; padding: 30px; }
+    </style>
+</head>
+<body>
+    <h1>Volleyball Players</h1>
+    <div>
+        <a href="{% url 'player_add' %}" class="btn btn-add">+ Add New Player</a>
+        <a href="{% url 'team_list' %}" class="btn btn-teams">📋 Manage Teams</a>
+    </div>
+    <table>
+        <tr>
+            <th>ID</th><th>Name</th><th>Position</th>
+            <th>Team</th><th>Date Joined</th><th>Salary</th><th>Contact</th><th>Actions</th>
+        </tr>
+        {% if players %}
+            {% for player in players %}
+            <tr>
+                <td>{{ player.id }}</td>
+                <td>{{ player.name }}</td>
+                <td>{{ player.position }}</td>
+                <td>{% if player.team %}{{ player.team.name }}{% else %}—{% endif %}</td>
+                <td>{{ player.date_joined }}</td>
+                <td>${{ player.salary }}</td>
+                <td>{{ player.contact_person }}</td>
+                <td>
+                    <a href="{% url 'player_delete' player.pk %}" class="btn btn-delete">Delete</a>
+                    <a href="{% url 'player_edit' player.pk %}" class="btn btn-edit">Edit</a>
+                </td>
+            </tr>
+            {% endfor %}
+        {% else %}
+            <tr><td colspan="8" class="no-data">No players yet. Add one!</td></tr>
+        {% endif %}
+    </table>
+</body>
+</html>

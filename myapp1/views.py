@@ -1,88 +1,10 @@
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
-from django.shortcuts import get_object_or_404, redirect, render
-
-from .forms import (
-    AnnouncementForm,
-    CourtForm,
-    EmailAuthenticationForm,
-    GameForm,
-    PracticeBookingForm,
-    ProfileUpdateForm,
-    SignUpForm,
-    TeamForm,
-    UserRoleForm,
-    UserUpdateForm,
-    VoleyPlayerForm,
-)
-from .models import (
-    Announcement,
-    Court,
-    Game,
-    GameLineup,
-    PracticeBooking,
-    Team,
-    UserProfile,
-    VoleyPlayer,
-)
-
-
-def ensure_profile(user):
-    profile, _ = UserProfile.objects.get_or_create(user=user)
-    return profile
-
-
-def user_is_admin(user):
-    return user.is_authenticated and (user.is_staff or user.is_superuser)
-
-
-def user_is_coach(user):
-    if not user.is_authenticated:
-        return False
-    if user_is_admin(user):
-        return True
-    profile = ensure_profile(user)
-    return profile.role == 'Coach'
-
-
-def build_game_lineup(game):
-    GameLineup.objects.filter(game=game).delete()
-
-    players = VoleyPlayer.objects.filter(
-        status='Active',
-        team_name=game.team_name,
-    ).order_by('name')
-
-    for index, player in enumerate(players[:12], start=1):
-        GameLineup.objects.create(
-            game=game,
-            player=player,
-            assigned_position=player.position,
-            jersey_snapshot=player.jersey_number or '',
-            display_order=index,
-        )
-
-
-def render_admin_panel(request, team_form=None, court_form=None):
-    if not user_is_admin(request.user):
-        raise PermissionDenied
-
-    users = User.objects.order_by('username')
-    for user_account in users:
-        ensure_profile(user_account)
-
-    context = {
-        'users': users,
-        'teams': Team.objects.all(),
-        'courts': Court.objects.all(),
-        'team_form': team_form or TeamForm(prefix='team'),
-        'court_form': court_form or CourtForm(prefix='court'),
-        'role_choices': UserProfile.ROLE_CHOICES,
-    }
-    return render(request, 'myapp1/admin_panel.html', context)
+from .models import Announcement, PracticeBooking, VoleyPlayer
+from .forms import AnnouncementForm, EmailAuthenticationForm, PracticeBookingForm, SignUpForm, VoleyPlayerForm
 
 
 # Existing CRUD pages
@@ -164,28 +86,6 @@ def signup_view(request):
 def logout_view(request):
     logout(request)
     return redirect('home')
-
-
-@login_required
-def edit_profile_view(request):
-    profile = ensure_profile(request.user)
-
-    if request.method == 'POST':
-        user_form = UserUpdateForm(request.POST, instance=request.user)
-        profile_form = ProfileUpdateForm(request.POST, instance=profile)
-
-        if user_form.is_valid() and profile_form.is_valid():
-            user_form.save()
-            profile_form.save()
-            return redirect('edit_profile')
-    else:
-        user_form = UserUpdateForm(instance=request.user)
-        profile_form = ProfileUpdateForm(instance=profile)
-
-    return render(request, 'myapp1/edit_profile.html', {
-        'user_form': user_form,
-        'profile_form': profile_form,
-    })
 
 
 def players_roster_view(request):

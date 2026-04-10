@@ -1,40 +1,8 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
-from .models import (
-    Announcement,
-    Court,
-    Game,
-    PracticeBooking,
-    Team,
-    UserProfile,
-    VoleyPlayer,
-)
-
-
-def get_team_choices():
-    merged = []
-    seen = set()
-
-    for value, label in VoleyPlayer.TEAM_CHOICES:
-        if value not in seen:
-            merged.append((value, label))
-            seen.add(value)
-
-    for team_name in Team.objects.order_by('name').values_list('name', flat=True):
-        if team_name not in seen:
-            merged.append((team_name, team_name))
-            seen.add(team_name)
-
-    return merged
-
-
-def get_court_choices(available_only=False):
-    if Court.objects.exists():
-        queryset = Court.objects.filter(is_available=True) if available_only else Court.objects.all()
-        return [(court.name, f"{court.name} - {court.location}") for court in queryset]
-
-    return list(PracticeBooking.COURT_CHOICES)
+from .models import Announcement, PracticeBooking, VoleyPlayer
+from django.contrib.auth.forms import SetPasswordForm
 
 
 class SignUpForm(UserCreationForm):
@@ -376,4 +344,11 @@ class VoleyPlayerForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['team_name'].choices = get_team_choices()
+        self.fields['new_password1'].widget.attrs.update({
+            'class': 'vm-input',
+            'placeholder': '********',
+        })
+        self.fields['new_password2'].widget.attrs.update({
+            'class': 'vm-input',
+            'placeholder': '********',
+        })
