@@ -1,121 +1,94 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VolleyMasters - Announcements</title>
-    <link rel="stylesheet" href="{% static 'myapp1/css/style.css' %}">
-</head>
-<body>
-    <div class="app-page">
-        <header class="app-topbar">
-            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="topbar-logo">
-            <button class="topbar-menu-btn" type="button" onclick="openMenu()">Menu</button>
-        </header>
+{% extends 'myapp1/base.html' %}
 
-        <main class="inner-page-content">
-            <h1 class="players-page-title">Team News</h1>
-            <p class="players-page-subtitle">Create updates, schedule changes, and reminders for your team.</p>
+{% block title %}VolleyMasters - Announcements{% endblock %}
 
-            <div class="two-column-layout">
-                <section class="content-card">
-                    <h2 class="section-title">Create Announcement</h2>
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' with menu_button_text='Menu' %}
 
-                    <form method="post" class="auth-form announcement-form">
-                        {% csrf_token %}
+    <main class="inner-page-content">
+        <h1 class="players-page-title">Team News</h1>
+        <p class="players-page-subtitle">Create updates, schedule changes, and reminders for your team.</p>
 
-                        {% if form.non_field_errors %}
-                        <div class="form-errors">
-                            {{ form.non_field_errors }}
-                        </div>
-                        {% endif %}
+        <div class="two-column-layout">
+            <section class="content-card">
+                <h2 class="section-title">Create Announcement</h2>
 
-                        <div class="form-group">
-                            <label for="{{ form.title.id_for_label }}">Title</label>
-                            {{ form.title }}
-                            {{ form.title.errors }}
-                        </div>
+                <form method="post" class="auth-form announcement-form">
+                    {% csrf_token %}
 
-                        <div class="form-group">
-                            <label for="{{ form.category.id_for_label }}">Category</label>
-                            {{ form.category }}
-                            {{ form.category.errors }}
-                        </div>
-
-                        <div class="form-group">
-                            <label for="{{ form.team_name.id_for_label }}">Team</label>
-                            {{ form.team_name }}
-                            {{ form.team_name.errors }}
-                        </div>
-
-                        <div class="form-group">
-                            <label for="{{ form.message.id_for_label }}">Message</label>
-                            {{ form.message }}
-                            {{ form.message.errors }}
-                        </div>
-
-                        <button type="submit" class="vm-btn-outline auth-btn">Share Announcement</button>
-                    </form>
-                </section>
-
-                <section class="content-card">
-                    <h2 class="section-title">Shared Updates</h2>
-
-                    {% for announcement in announcements %}
-                    <div class="announcement-card">
-                        <div class="announcement-heading-row">
-                            <h3>{{ announcement.title }}</h3>
-                            <span class="small-pill active-pill">{{ announcement.category }}</span>
-                        </div>
-                        <p class="announcement-meta">
-                            {{ announcement.created_at|date:"F j, Y" }} at {{ announcement.created_at|time:"g:i A" }}
-                            | {{ announcement.team_name }}
-                            | Posted by {{ announcement.author.get_full_name|default:announcement.author.username }}
-                        </p>
-                        <p>{{ announcement.message }}</p>
-                        {% if announcement.author == request.user %}
-                        <div class="announcement-actions">
-                            <a href="{% url 'edit_announcement' announcement.id %}" class="small-outline-btn">Edit</a>
-                            <form method="post" action="{% url 'archive_announcement' announcement.id %}">
-                                {% csrf_token %}
-                                <button type="submit" class="small-outline-btn archive-btn">Archive</button>
-                            </form>
-                        </div>
-                        {% endif %}
+                    {% if form.non_field_errors %}
+                    <div class="form-errors">
+                        {{ form.non_field_errors }}
                     </div>
-                    {% empty %}
-                    <div class="empty-state-card">
-                        <p>No announcements have been shared yet.</p>
-                    </div>
-                    {% endfor %}
-                </section>
-            </div>
-        </main>
+                    {% endif %}
 
-        <div id="menuOverlay" class="menu-overlay">
-            <button class="close-menu-btn" type="button" onclick="closeMenu()">Close</button>
-            <nav class="menu-overlay-nav">
-                <a href="{% url 'home' %}" class="menu-link">Main</a>
-                <a href="{% url 'dashboard' %}" class="menu-link">Dashboard</a>
-                <a href="{% url 'court_visualization' %}" class="menu-link">Court Visualization</a>
-                <a href="{% url 'players_roster' %}" class="menu-link">Teams</a>
-                <a href="{% url 'booking' %}" class="menu-link">Booking</a>
-                <a href="{% url 'announcements' %}" class="menu-link active-menu-link">Announcements</a>
-                <a href="{% url 'attendance' %}" class="menu-link">Attendance</a>
-                <a href="{% url 'admin_panel' %}" class="menu-link">Admin Panel</a>
-                <a href="{% url 'logout' %}" class="menu-link logout-menu-link">Log Out</a>
-            </nav>
+                    <div class="form-group">
+                        <label for="{{ form.title.id_for_label }}">Title</label>
+                        {{ form.title }}
+                        {{ form.title.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.category.id_for_label }}">Category</label>
+                        {{ form.category }}
+                        {{ form.category.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.team_name.id_for_label }}">Team</label>
+                        {{ form.team_name }}
+                        {{ form.team_name.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.message.id_for_label }}">Message</label>
+                        {{ form.message }}
+                        {{ form.message.errors }}
+                    </div>
+
+                    <button type="submit" class="vm-btn-outline auth-btn">Share Announcement</button>
+                </form>
+            </section>
+
+            <section class="content-card">
+                <h2 class="section-title">Shared Updates</h2>
+
+                {% for announcement in announcements %}
+                <div class="announcement-card">
+                    <div class="announcement-heading-row">
+                        <h3>{{ announcement.title }}</h3>
+                        <span class="small-pill active-pill">{{ announcement.category }}</span>
+                    </div>
+                    <p class="announcement-meta">
+                        {{ announcement.created_at|date:"F j, Y" }} at {{ announcement.created_at|time:"g:i A" }}
+                        | {{ announcement.team_name }}
+                        | Posted by {{ announcement.author.get_full_name|default:announcement.author.username }}
+                    </p>
+                    <p>{{ announcement.message }}</p>
+                    {% if announcement.author == request.user %}
+                    <div class="announcement-actions">
+                        <a href="{% url 'edit_announcement' announcement.id %}" class="small-outline-btn">Edit</a>
+                        <form method="post" action="{% url 'archive_announcement' announcement.id %}">
+                            {% csrf_token %}
+                            <button type="submit" class="small-outline-btn archive-btn">Archive</button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <div class="empty-state-card">
+                    <p>No announcements have been shared yet.</p>
+                </div>
+                {% endfor %}
+            </section>
         </div>
-    </div>
+    </main>
 
-    <script>
-        function openMenu() {
-            document.getElementById("menuOverlay").classList.add("show-menu");
-        }
-        function closeMenu() {
-            document.getElementById("menuOverlay").classList.remove("show-menu");
-        }
-    </script>
-</body>
-</html>
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='announcements' close_button_text='Close' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}

@@ -1,98 +1,70 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VolleyMasters - Players & Roster</title>
-    <link rel="stylesheet" href="{% static 'myapp1/css/style.css' %}">
-</head>
-<body>
-    <div class="app-page">
-        <header class="app-topbar">
-            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="topbar-logo">
-            <button class="topbar-menu-btn" type="button" onclick="openMenu()">☰</button>
-        </header>
+{% extends 'myapp1/base.html' %}
 
-        <main class="players-page-content">
-            <h1 class="players-page-title">Players &amp; Roster</h1>
-            <p class="players-page-subtitle">Manage player profiles and team rosters</p>
+{% block title %}VolleyMasters - Players & Roster{% endblock %}
 
-            <div class="players-grid">
-                {% for player in players %}
-                <div class="player-card">
-                    <div class="player-card-top">
-                        <div class="player-icon">👤</div>
-                        <span class="{% if player.status == 'Active' %}status-active{% else %}status-injured{% endif %}">
-                            {{ player.status }}
-                        </span>
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' %}
+
+    <main class="players-page-content">
+        <h1 class="players-page-title">Players &amp; Roster</h1>
+        <p class="players-page-subtitle">Manage player profiles and team rosters</p>
+
+        <div class="players-grid">
+            {% for player in players %}
+            <div class="player-card">
+                <div class="player-card-top">
+                    <div class="player-icon">👤</div>
+                    <span class="{% if player.status == 'Active' %}status-active{% else %}status-injured{% endif %}">
+                        {{ player.status }}
+                    </span>
+                </div>
+
+                <h3 class="player-card-name">{{ player.name }}</h3>
+                <p class="player-card-position">{{ player.position }}</p>
+
+                <div class="player-card-divider"></div>
+
+                <div class="player-card-meta">
+                    <div class="meta-block">
+                        <span class="meta-label">Jersey</span>
+                        <p class="meta-value">
+                            {% if player.jersey_number %}
+                                #{{ player.jersey_number }}
+                            {% else %}
+                                --
+                            {% endif %}
+                        </p>
                     </div>
 
-                    <h3 class="player-card-name">{{ player.name }}</h3>
-                    <p class="player-card-position">{{ player.position }}</p>
-
-                    <div class="player-card-divider"></div>
-
-                    <div class="player-card-meta">
-                        <div class="meta-block">
-                            <span class="meta-label">Jersey</span>
-                            <p class="meta-value">
-                                {% if player.jersey_number %}
-                                    #{{ player.jersey_number }}
-                                {% else %}
-                                    --
-                                {% endif %}
-                            </p>
-                        </div>
-
-                        <div class="meta-block meta-block-right">
-                            <span class="meta-label">Team</span>
-                            <p class="meta-value">{{ player.team_name }}</p>
-                        </div>
-                    </div>
-
-                    <div class="player-card-actions">
-                        <a href="{% url 'update_player' player.id %}" class="player-card-btn">Edit</a>
-                        <a href="{% url 'delete_player' player.id %}" class="player-card-btn delete-card-btn">Delete</a>
+                    <div class="meta-block meta-block-right">
+                        <span class="meta-label">Team</span>
+                        <p class="meta-value">{{ player.team_name }}</p>
                     </div>
                 </div>
-                {% empty %}
-                <div class="empty-state-card">
-                    <p>No players found yet.</p>
-                    <a href="{% url 'add_player' %}" class="vm-btn-outline">Add First Player</a>
+
+                <div class="player-card-actions">
+                    <a href="{% url 'update_player' player.id %}" class="player-card-btn">Edit</a>
+                    <a href="{% url 'delete_player' player.id %}" class="player-card-btn delete-card-btn">Delete</a>
                 </div>
-                {% endfor %}
             </div>
-
-            <div class="players-add-wrap">
-                <a href="{% url 'add_player' %}" class="vm-btn-outline">Add New Player</a>
+            {% empty %}
+            <div class="empty-state-card">
+                <p>No players found yet.</p>
+                <a href="{% url 'add_player' %}" class="vm-btn-outline">Add First Player</a>
             </div>
-        </main>
-
-        <div id="menuOverlay" class="menu-overlay">
-            <button class="close-menu-btn" type="button" onclick="closeMenu()">✕</button>
-
-            <nav class="menu-overlay-nav">
-                <a href="{% url 'home' %}" class="menu-link">Main</a>
-                <a href="{% url 'dashboard' %}" class="menu-link">Dashboard</a>
-                <a href="{% url 'court_visualization' %}" class="menu-link">Court Visualization</a>
-                <a href="{% url 'players_roster' %}" class="menu-link active-menu-link">Teams</a>
-                <a href="{% url 'booking' %}" class="menu-link">Booking</a>
-                <a href="{% url 'announcements' %}" class="menu-link">Announcements</a>
-                <a href="{% url 'attendance' %}" class="menu-link">Attendance</a>
-                <a href="{% url 'admin_panel' %}" class="menu-link">Admin Panel</a>
-            </nav>
+            {% endfor %}
         </div>
-    </div>
 
-    <script>
-        function openMenu() {
-            document.getElementById("menuOverlay").classList.add("show-menu");
-        }
+        <div class="players-add-wrap">
+            <a href="{% url 'add_player' %}" class="vm-btn-outline">Add New Player</a>
+        </div>
+    </main>
 
-        function closeMenu() {
-            document.getElementById("menuOverlay").classList.remove("show-menu");
-        }
-    </script>
-</body>
-</html>
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='players_roster' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}
