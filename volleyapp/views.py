@@ -1,6 +1,31 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from .models import VoleyPlayer
-from .forms import VoleyPlayerForm
+from .models import VoleyPlayer, Team
+from .forms import VoleyPlayerForm, TeamForm
+
+def team_list(request):
+    all_teams = Team.objects.all()
+    return render(request, 'volleyapp/team_list.html', {'teams': all_teams})
+
+def team_edit(request, pk):
+    team = get_object_or_404(Team, pk=pk)
+    if request.method == 'POST':
+        form = TeamForm(request.POST, instance=team)
+        if form.is_valid():
+            form.save()
+            return redirect('team_list')
+    else:
+        form = TeamForm(instance=team)
+    return render(request, 'volleyapp/team_form.html', {'form': form, 'title': 'Edit Team'})
+
+def team_add(request):
+    if request.method == 'POST':
+        form = TeamForm(request.POST)
+        if form.is_valid():
+            form.save()
+            return redirect('team_list')
+    else:
+        form = TeamForm()
+    return render(request, 'volleyapp/team_form.html', {'form': form, 'title': 'Add Team'})
 
 def player_list(request):
     all_players = VoleyPlayer.objects.all()

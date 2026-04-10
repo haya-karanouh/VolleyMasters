@@ -7,6 +7,7 @@
         h1 { color: #2c3e50; }
         .btn { border-radius: 6px; padding: 8px 16px; font-size: 14px; text-decoration: none; cursor: pointer; border: none; }
         .btn-add { background: #27ae60; color: white; display: inline-block; margin-bottom: 20px; }
+        .btn-teams { background: #3498db; color: white; display: inline-block; margin-bottom: 20px; margin-left: 10px; }
         .btn-edit { background: #2980b9; color: white; }
         .btn-delete { background: #e74c3c; color: white; }
         table { border-collapse: collapse; width: 100%; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
@@ -18,7 +19,10 @@
 </head>
 <body>
     <h1>Volleyball Players</h1>
-    <a href="{% url 'player_add' %}" class="btn btn-add">+ Add New Player</a>
+    <div>
+        <a href="{% url 'player_add' %}" class="btn btn-add">+ Add New Player</a>
+        <a href="{% url 'team_list' %}" class="btn btn-teams">📋 Manage Teams</a>
+    </div>
     <table>
         <tr>
             <th>ID</th><th>Name</th><th>Position</th>
