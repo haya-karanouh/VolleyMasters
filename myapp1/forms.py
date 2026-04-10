@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
-from .models import Announcement, PracticeBooking, VoleyPlayer
+from .models import Announcement, PracticeBooking, UserProfile, VoleyPlayer
 from django.contrib.auth.forms import SetPasswordForm
 
 
@@ -198,6 +198,60 @@ class ProfileUpdateForm(forms.ModelForm):
             'placeholder': 'coach@team.com',
         }),
     )
+    profile_picture = forms.ImageField(
+        required=False,
+        widget=forms.ClearableFileInput(attrs={
+            'class': 'vm-input',
+        }),
+    )
+
+    class Meta:
+        model = User
+        fields = ['email']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        if self.instance and self.instance.pk:
+            full_name = f"{self.instance.first_name} {self.instance.last_name}".strip()
+            self.fields['full_name'].initial = full_name
+            self.fields['email'].initial = self.instance.email
+
+            profile, _ = UserProfile.objects.get_or_create(user=self.instance)
+            self.fields['profile_picture'].initial = profile.profile_picture
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].lower()
+
+        email_exists = User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists()
+        username_exists = User.objects.filter(username__iexact=email).exclude(pk=self.instance.pk).exists()
+
+        if email_exists or username_exists:
+            raise forms.ValidationError('An account with this email already exists.')
+
+        return email
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+
+        full_name = self.cleaned_data['full_name'].strip()
+        name_parts = full_name.split(' ', 1)
+        email = self.cleaned_data['email']
+
+        user.username = email
+        user.email = email
+        user.first_name = name_parts[0] if name_parts else ''
+        user.last_name = name_parts[1] if len(name_parts) > 1 else ''
+
+        if commit:
+            user.save()
+
+            profile, _ = UserProfile.objects.get_or_create(user=user)
+            if self.cleaned_data.get('profile_picture'):
+                profile.profile_picture = self.cleaned_data['profile_picture']
+                profile.save()
+
+        return user
 
     class Meta:
         model = User
