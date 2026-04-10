@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
 from .models import Announcement, PracticeBooking, VoleyPlayer
+from django.contrib.auth.forms import SetPasswordForm
 
 
 class SignUpForm(UserCreationForm):
@@ -172,3 +173,14 @@ class VoleyPlayerForm(forms.ModelForm):
         widgets = {
             'dateJoined': forms.DateInput(attrs={'type': 'date'}),
         }
+class StyledSetPasswordForm(SetPasswordForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['new_password1'].widget.attrs.update({
+            'class': 'vm-input',
+            'placeholder': '********',
+        })
+        self.fields['new_password2'].widget.attrs.update({
+            'class': 'vm-input',
+            'placeholder': '********',
+        })
