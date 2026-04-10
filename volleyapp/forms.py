@@ -9,4 +9,10 @@ class TeamForm(forms.ModelForm):
 class VoleyPlayerForm(forms.ModelForm):
     class Meta:
         model = VoleyPlayer
-        fields = ['name', 'date_joined', 'position', 'salary', 'contact_person']
+        fields = ['name', 'date_joined', 'position', 'salary', 'contact_person', 'team']
+        widgets = {
+            'team': forms.Select(attrs={'style': 'width:100%; padding:8px; margin-top:5px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box; font-size:14px;'}),
+        }
+        labels = {
+            'team': 'Team',
+        }

@@ -26,7 +26,7 @@
     <table>
         <tr>
             <th>ID</th><th>Name</th><th>Position</th>
-            <th>Date Joined</th><th>Salary</th><th>Contact</th><th>Actions</th>
+            <th>Team</th><th>Date Joined</th><th>Salary</th><th>Contact</th><th>Actions</th>
         </tr>
         {% if players %}
             {% for player in players %}
@@ -34,6 +34,7 @@
                 <td>{{ player.id }}</td>
                 <td>{{ player.name }}</td>
                 <td>{{ player.position }}</td>
+                <td>{% if player.team %}{{ player.team.name }}{% else %}—{% endif %}</td>
                 <td>{{ player.date_joined }}</td>
                 <td>${{ player.salary }}</td>
                 <td>{{ player.contact_person }}</td>
@@ -44,7 +45,7 @@
             </tr>
             {% endfor %}
         {% else %}
-            <tr><td colspan="7" class="no-data">No players yet. Add one!</td></tr>
+            <tr><td colspan="8" class="no-data">No players yet. Add one!</td></tr>
         {% endif %}
     </table>
 </body>
