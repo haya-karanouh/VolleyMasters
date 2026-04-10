@@ -9,8 +9,7 @@ from .forms import AnnouncementForm, EmailAuthenticationForm, PracticeBookingFor
 
 # Existing CRUD pages
 def player_list(request):
-    players = VoleyPlayer.objects.all()
-    return render(request, 'myapp1/player_list.html', {'players': players})
+    return redirect('players_roster')
 
 
 def add_player(request):
@@ -45,8 +44,7 @@ def delete_player(request, player_id):
 
 # New VolleyMasters pages
 def home_view(request):
-    is_logged_in = request.user.is_authenticated
-    return render(request, 'myapp1/home.html', {'is_logged_in': is_logged_in})
+    return render(request, 'myapp1/home.html')
 
 
 def login_view(request):

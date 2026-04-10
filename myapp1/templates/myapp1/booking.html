@@ -1,124 +1,97 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VolleyMasters - Booking</title>
-    <link rel="stylesheet" href="{% static 'myapp1/css/style.css' %}">
-</head>
-<body>
-    <div class="app-page">
-        <header class="app-topbar">
-            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="topbar-logo">
-            <button class="topbar-menu-btn" type="button" onclick="openMenu()">Menu</button>
-        </header>
+{% extends 'myapp1/base.html' %}
 
-        <main class="inner-page-content">
-            <h1 class="players-page-title">Reserve Practice Time</h1>
-            <p class="players-page-subtitle">Create a court booking for your team practice session</p>
+{% block title %}VolleyMasters - Booking{% endblock %}
 
-            <div class="two-column-layout">
-                <section class="content-card">
-                    <h2 class="section-title">Create Booking</h2>
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' with menu_button_text='Menu' %}
 
-                    <form method="post" class="auth-form booking-form">
-                        {% csrf_token %}
+    <main class="inner-page-content">
+        <h1 class="players-page-title">Reserve Practice Time</h1>
+        <p class="players-page-subtitle">Create a court booking for your team practice session</p>
 
-                        {% if form.non_field_errors %}
-                        <div class="form-errors">
-                            {{ form.non_field_errors }}
-                        </div>
-                        {% endif %}
+        <div class="two-column-layout">
+            <section class="content-card">
+                <h2 class="section-title">Create Booking</h2>
 
-                        <div class="form-group">
-                            <label for="{{ form.team_name.id_for_label }}">Team</label>
-                            {{ form.team_name }}
-                            {{ form.team_name.errors }}
-                        </div>
+                <form method="post" class="auth-form booking-form">
+                    {% csrf_token %}
 
-                        <div class="form-group">
-                            <label for="{{ form.court.id_for_label }}">Court</label>
-                            {{ form.court }}
-                            {{ form.court.errors }}
-                        </div>
-
-                        <div class="form-group">
-                            <label for="{{ form.date.id_for_label }}">Date</label>
-                            {{ form.date }}
-                            {{ form.date.errors }}
-                        </div>
-
-                        <div class="booking-time-row">
-                            <div class="form-group">
-                                <label for="{{ form.start_time.id_for_label }}">Start Time</label>
-                                {{ form.start_time }}
-                                {{ form.start_time.errors }}
-                            </div>
-
-                            <div class="form-group">
-                                <label for="{{ form.end_time.id_for_label }}">End Time</label>
-                                {{ form.end_time }}
-                                {{ form.end_time.errors }}
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="{{ form.purpose.id_for_label }}">Practice Focus</label>
-                            {{ form.purpose }}
-                            {{ form.purpose.errors }}
-                        </div>
-
-                        <button type="submit" class="vm-btn-outline auth-btn">Reserve Practice Time</button>
-                    </form>
-                </section>
-
-                <section class="content-card">
-                    <h2 class="section-title">Upcoming Bookings</h2>
-
-                    <div class="session-list">
-                        {% for booking in bookings %}
-                        <div class="session-item booking-item">
-                            <div>
-                                <strong>{{ booking.team_name }} - {{ booking.court }}</strong>
-                                <p>{{ booking.date }} from {{ booking.start_time|time:"H:i" }} to {{ booking.end_time|time:"H:i" }}</p>
-                                <p>{{ booking.purpose }}</p>
-                            </div>
-                            <span class="small-pill active-pill">{{ booking.coach.get_full_name|default:booking.coach.username }}</span>
-                        </div>
-                        {% empty %}
-                        <div class="empty-state-card">
-                            <p>No practice times have been reserved yet.</p>
-                        </div>
-                        {% endfor %}
+                    {% if form.non_field_errors %}
+                    <div class="form-errors">
+                        {{ form.non_field_errors }}
                     </div>
-                </section>
-            </div>
-        </main>
+                    {% endif %}
 
-        <div id="menuOverlay" class="menu-overlay">
-            <button class="close-menu-btn" type="button" onclick="closeMenu()">Close</button>
-            <nav class="menu-overlay-nav">
-                <a href="{% url 'home' %}" class="menu-link">Main</a>
-                <a href="{% url 'dashboard' %}" class="menu-link">Dashboard</a>
-                <a href="{% url 'court_visualization' %}" class="menu-link">Court Visualization</a>
-                <a href="{% url 'players_roster' %}" class="menu-link">Teams</a>
-                <a href="{% url 'booking' %}" class="menu-link active-menu-link">Booking</a>
-                <a href="{% url 'announcements' %}" class="menu-link">Announcements</a>
-                <a href="{% url 'attendance' %}" class="menu-link">Attendance</a>
-                <a href="{% url 'admin_panel' %}" class="menu-link">Admin Panel</a>
-                <a href="{% url 'logout' %}" class="menu-link logout-menu-link">Log Out</a>
-            </nav>
+                    <div class="form-group">
+                        <label for="{{ form.team_name.id_for_label }}">Team</label>
+                        {{ form.team_name }}
+                        {{ form.team_name.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.court.id_for_label }}">Court</label>
+                        {{ form.court }}
+                        {{ form.court.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.date.id_for_label }}">Date</label>
+                        {{ form.date }}
+                        {{ form.date.errors }}
+                    </div>
+
+                    <div class="booking-time-row">
+                        <div class="form-group">
+                            <label for="{{ form.start_time.id_for_label }}">Start Time</label>
+                            {{ form.start_time }}
+                            {{ form.start_time.errors }}
+                        </div>
+
+                        <div class="form-group">
+                            <label for="{{ form.end_time.id_for_label }}">End Time</label>
+                            {{ form.end_time }}
+                            {{ form.end_time.errors }}
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.purpose.id_for_label }}">Practice Focus</label>
+                        {{ form.purpose }}
+                        {{ form.purpose.errors }}
+                    </div>
+
+                    <button type="submit" class="vm-btn-outline auth-btn">Reserve Practice Time</button>
+                </form>
+            </section>
+
+            <section class="content-card">
+                <h2 class="section-title">Upcoming Bookings</h2>
+
+                <div class="session-list">
+                    {% for booking in bookings %}
+                    <div class="session-item booking-item">
+                        <div>
+                            <strong>{{ booking.team_name }} - {{ booking.court }}</strong>
+                            <p>{{ booking.date }} from {{ booking.start_time|time:"H:i" }} to {{ booking.end_time|time:"H:i" }}</p>
+                            <p>{{ booking.purpose }}</p>
+                        </div>
+                        <span class="small-pill active-pill">{{ booking.coach.get_full_name|default:booking.coach.username }}</span>
+                    </div>
+                    {% empty %}
+                    <div class="empty-state-card">
+                        <p>No practice times have been reserved yet.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
         </div>
-    </div>
+    </main>
 
-    <script>
-        function openMenu() {
-            document.getElementById("menuOverlay").classList.add("show-menu");
-        }
-        function closeMenu() {
-            document.getElementById("menuOverlay").classList.remove("show-menu");
-        }
-    </script>
-</body>
-</html>
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='booking' close_button_text='Close' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}

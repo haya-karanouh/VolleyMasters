@@ -1,144 +1,117 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VolleyMasters - Dashboard</title>
-    <link rel="stylesheet" href="{% static 'myapp1/css/style.css' %}">
-</head>
-<body>
-    <div class="app-page">
-        <header class="app-topbar">
-            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="topbar-logo">
-            <button class="topbar-menu-btn" type="button" onclick="openMenu()">☰</button>
-        </header>
+{% extends 'myapp1/base.html' %}
 
-        <main class="inner-page-content">
-            <h1 class="players-page-title">Track What Matters</h1>
-            <p class="players-page-subtitle">Real-time performance analytics for coaches and players</p>
+{% block title %}VolleyMasters - Dashboard{% endblock %}
 
-            <div class="dashboard-filters">
-                <select class="role-select">
-                    <option selected>Varsity Team</option>
-                    <option>JV Team</option>
-                    <option>U17-Club</option>
-                </select>
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' %}
 
-                <select class="role-select">
-                    <option selected>All Players</option>
-                    <option>Setters</option>
-                    <option>Middle Blockers</option>
-                    <option>Libero</option>
-                </select>
-            </div>
+    <main class="inner-page-content">
+        <h1 class="players-page-title">Track What Matters</h1>
+        <p class="players-page-subtitle">Real-time performance analytics for coaches and players</p>
 
-            <div class="stats-grid">
-                <div class="stat-box">
-                    <span class="stat-label">Total Aces</span>
-                    <h3>331</h3>
-                    <p>+12% vs last season</p>
-                </div>
-                <div class="stat-box">
-                    <span class="stat-label">Total Blocks</span>
-                    <h3>331</h3>
-                    <p>+12% vs last season</p>
-                </div>
-                <div class="stat-box">
-                    <span class="stat-label">Serve Percentage</span>
-                    <h3>331</h3>
-                    <p>+12% vs last season</p>
-                </div>
-                <div class="stat-box">
-                    <span class="stat-label">Win Rate</span>
-                    <h3>331</h3>
-                    <p>+12% vs last season</p>
-                </div>
-            </div>
+        <div class="dashboard-filters">
+            <select class="role-select">
+                <option selected>Varsity Team</option>
+                <option>JV Team</option>
+                <option>U17-Club</option>
+            </select>
 
-            <section class="section-block">
-                <div class="section-title-row">
-                    <h2 class="section-title">SmartTrain AI Training Planner</h2>
-                    <div class="section-actions-inline">
-                        <button class="small-pill active-pill">Individual</button>
-                        <button class="small-pill">Full Team</button>
-                    </div>
-                </div>
-
-                <div class="stats-grid three-cols">
-                    <div class="stat-box">
-                        <span class="stat-label">Attendance Rate</span>
-                        <h3>96%</h3>
-                        <p>+3% from last month</p>
-                    </div>
-                    <div class="stat-box">
-                        <span class="stat-label">Performance Score</span>
-                        <h3>87</h3>
-                        <p>+5 from last week</p>
-                    </div>
-                    <div class="stat-box">
-                        <span class="stat-label">Injury Risk</span>
-                        <h3>LOW</h3>
-                        <p>Safe to train</p>
-                    </div>
-                </div>
-            </section>
-
-            <section class="section-block">
-                <h2 class="section-title">AI Insights</h2>
-                <div class="insights-row">
-                    <div class="insight-pill">Player stamina improved 12%</div>
-                    <div class="insight-pill">Perfect attendance this week</div>
-                    <div class="insight-pill">Block timing needs work</div>
-                </div>
-            </section>
-
-            <section class="section-block">
-                <h2 class="section-title">Player Statistics</h2>
-                <div class="stats-grid four-cols">
-                    <div class="stat-box compact">
-                        <span class="stat-label">Total Kills</span>
-                        <h3>245</h3>
-                    </div>
-                    <div class="stat-box compact">
-                        <span class="stat-label">Total Receptions</span>
-                        <h3>113</h3>
-                    </div>
-                    <div class="stat-box compact">
-                        <span class="stat-label">Total Digs</span>
-                        <h3>210</h3>
-                    </div>
-                    <div class="stat-box compact">
-                        <span class="stat-label">Service Aces</span>
-                        <h3>60</h3>
-                    </div>
-                </div>
-            </section>
-        </main>
-
-        <div id="menuOverlay" class="menu-overlay">
-            <button class="close-menu-btn" type="button" onclick="closeMenu()">✕</button>
-            <nav class="menu-overlay-nav">
-                <a href="{% url 'home' %}" class="menu-link">Main</a>
-                <a href="{% url 'dashboard' %}" class="menu-link active-menu-link">Dashboard</a>
-                <a href="{% url 'court_visualization' %}" class="menu-link">Court Visualization</a>
-                <a href="{% url 'players_roster' %}" class="menu-link">Teams</a>
-                <a href="{% url 'booking' %}" class="menu-link">Booking</a>
-                <a href="{% url 'announcements' %}" class="menu-link">Announcements</a>
-                <a href="{% url 'attendance' %}" class="menu-link">Attendance</a>
-                <a href="{% url 'admin_panel' %}" class="menu-link">Admin Panel</a>
-                <a href="{% url 'logout' %}" class="menu-link logout-menu-link">Log Out</a>
-            </nav>
+            <select class="role-select">
+                <option selected>All Players</option>
+                <option>Setters</option>
+                <option>Middle Blockers</option>
+                <option>Libero</option>
+            </select>
         </div>
-    </div>
 
-    <script>
-        function openMenu() {
-            document.getElementById("menuOverlay").classList.add("show-menu");
-        }
-        function closeMenu() {
-            document.getElementById("menuOverlay").classList.remove("show-menu");
-        }
-    </script>
-</body>
-</html>
+        <div class="stats-grid">
+            <div class="stat-box">
+                <span class="stat-label">Total Aces</span>
+                <h3>331</h3>
+                <p>+12% vs last season</p>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Total Blocks</span>
+                <h3>331</h3>
+                <p>+12% vs last season</p>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Serve Percentage</span>
+                <h3>331</h3>
+                <p>+12% vs last season</p>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Win Rate</span>
+                <h3>331</h3>
+                <p>+12% vs last season</p>
+            </div>
+        </div>
+
+        <section class="section-block">
+            <div class="section-title-row">
+                <h2 class="section-title">SmartTrain AI Training Planner</h2>
+                <div class="section-actions-inline">
+                    <button class="small-pill active-pill">Individual</button>
+                    <button class="small-pill">Full Team</button>
+                </div>
+            </div>
+
+            <div class="stats-grid three-cols">
+                <div class="stat-box">
+                    <span class="stat-label">Attendance Rate</span>
+                    <h3>96%</h3>
+                    <p>+3% from last month</p>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Performance Score</span>
+                    <h3>87</h3>
+                    <p>+5 from last week</p>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Injury Risk</span>
+                    <h3>LOW</h3>
+                    <p>Safe to train</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="section-block">
+            <h2 class="section-title">AI Insights</h2>
+            <div class="insights-row">
+                <div class="insight-pill">Player stamina improved 12%</div>
+                <div class="insight-pill">Perfect attendance this week</div>
+                <div class="insight-pill">Block timing needs work</div>
+            </div>
+        </section>
+
+        <section class="section-block">
+            <h2 class="section-title">Player Statistics</h2>
+            <div class="stats-grid four-cols">
+                <div class="stat-box compact">
+                    <span class="stat-label">Total Kills</span>
+                    <h3>245</h3>
+                </div>
+                <div class="stat-box compact">
+                    <span class="stat-label">Total Receptions</span>
+                    <h3>113</h3>
+                </div>
+                <div class="stat-box compact">
+                    <span class="stat-label">Total Digs</span>
+                    <h3>210</h3>
+                </div>
+                <div class="stat-box compact">
+                    <span class="stat-label">Service Aces</span>
+                    <h3>60</h3>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='dashboard' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}
