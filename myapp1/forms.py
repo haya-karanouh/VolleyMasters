@@ -1,8 +1,39 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
-from .models import Announcement, PracticeBooking, VoleyPlayer
-from django.contrib.auth.forms import SetPasswordForm
+
+from .models import (
+    Announcement,
+    Court,
+    Game,
+    PracticeBooking,
+    Team,
+    UserProfile,
+    VoleyPlayer,
+)
+
+
+def get_team_choices():
+    choices = list(VoleyPlayer.TEAM_CHOICES)
+    existing_values = {value for value, _ in choices}
+
+    for team in Team.objects.order_by('name'):
+        if team.name not in existing_values:
+            choices.append((team.name, team.name))
+            existing_values.add(team.name)
+
+    return choices
+
+
+def get_court_choices(available_only=False):
+    queryset = Court.objects.all().order_by('name')
+    if available_only:
+        queryset = queryset.filter(is_available=True)
+
+    if queryset.exists():
+        return [(court.name, court.name) for court in queryset]
+
+    return list(PracticeBooking.COURT_CHOICES)
 
 
 class SignUpForm(UserCreationForm):
@@ -147,7 +178,7 @@ class UserUpdateForm(forms.ModelForm):
 class ProfileUpdateForm(forms.ModelForm):
     class Meta:
         model = UserProfile
-        fields = ['phone_number', 'bio']
+        fields = ['phone_number', 'bio', 'profile_picture']
         widgets = {
             'phone_number': forms.TextInput(attrs={
                 'class': 'vm-input',
@@ -157,6 +188,9 @@ class ProfileUpdateForm(forms.ModelForm):
                 'class': 'vm-input',
                 'rows': 4,
                 'placeholder': 'Write a short bio...',
+            }),
+            'profile_picture': forms.ClearableFileInput(attrs={
+                'class': 'vm-input',
             }),
         }
 
@@ -333,7 +367,10 @@ class VoleyPlayerForm(forms.ModelForm):
         ]
         widgets = {
             'name': forms.TextInput(attrs={'class': 'vm-input'}),
-            'dateJoined': forms.DateInput(attrs={'class': 'vm-input', 'type': 'date'}),
+            'dateJoined': forms.DateInput(
+                attrs={'class': 'vm-input', 'type': 'date'},
+                format='%Y-%m-%d'
+            ),
             'position': forms.TextInput(attrs={'class': 'vm-input'}),
             'jersey_number': forms.TextInput(attrs={'class': 'vm-input'}),
             'team_name': forms.Select(attrs={'class': 'vm-input'}),
@@ -344,11 +381,5 @@ class VoleyPlayerForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['new_password1'].widget.attrs.update({
-            'class': 'vm-input',
-            'placeholder': '********',
-        })
-        self.fields['new_password2'].widget.attrs.update({
-            'class': 'vm-input',
-            'placeholder': '********',
-        })
+        self.fields['team_name'].choices = get_team_choices()
+        self.fields['dateJoined'].input_formats = ['%Y-%m-%d']

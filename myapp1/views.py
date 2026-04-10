@@ -3,11 +3,84 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
-from .models import Announcement, PracticeBooking, VoleyPlayer
-from .forms import AnnouncementForm, EmailAuthenticationForm, PracticeBookingForm, SignUpForm, VoleyPlayerForm
+from django.db import transaction
+
+from .models import (
+    Announcement,
+    Court,
+    Game,
+    GameLineup,
+    PracticeBooking,
+    Team,
+    UserProfile,
+    VoleyPlayer,
+)
+from .forms import (
+    AnnouncementForm,
+    CourtForm,
+    EmailAuthenticationForm,
+    GameForm,
+    PracticeBookingForm,
+    ProfileUpdateForm,
+    SignUpForm,
+    TeamForm,
+    UserUpdateForm,
+    VoleyPlayerForm,
+)
 
 
-# Existing CRUD pages
+def ensure_profile(user):
+    profile, _ = UserProfile.objects.get_or_create(user=user)
+    return profile
+
+
+def user_is_admin(user):
+    return user.is_authenticated and (user.is_staff or user.is_superuser)
+
+
+def user_is_coach(user):
+    if not user.is_authenticated:
+        return False
+    if user_is_admin(user):
+        return True
+    profile = ensure_profile(user)
+    return profile.role == 'Coach'
+
+
+def build_game_lineup(game):
+    GameLineup.objects.filter(game=game).delete()
+
+    players = VoleyPlayer.objects.filter(
+        status='Active',
+        team_name=game.team_name,
+    ).order_by('name')
+
+    for index, player in enumerate(players[:12], start=1):
+        GameLineup.objects.create(
+            game=game,
+            player=player,
+            assigned_position=player.position,
+            jersey_snapshot=player.jersey_number or '',
+            display_order=index,
+        )
+
+
+def render_admin_panel(request, team_form=None, court_form=None):
+    users = User.objects.order_by('username')
+    for user_account in users:
+        ensure_profile(user_account)
+
+    context = {
+        'users': users,
+        'teams': Team.objects.all(),
+        'courts': Court.objects.all(),
+        'team_form': team_form or TeamForm(prefix='team'),
+        'court_form': court_form or CourtForm(prefix='court'),
+        'role_choices': UserProfile.ROLE_CHOICES,
+    }
+    return render(request, 'myapp1/admin_panel.html', context)
+
+
 def player_list(request):
     return redirect('players_roster')
 
@@ -43,7 +116,6 @@ def delete_player(request, player_id):
     return render(request, 'myapp1/player_confirm_delete.html', {'player': player})
 
 
-# Main pages
 def home_view(request):
     if request.user.is_authenticated:
         ensure_profile(request.user)
@@ -88,16 +160,36 @@ def logout_view(request):
     return redirect('home')
 
 
+@login_required
+def edit_profile_view(request):
+    profile = ensure_profile(request.user)
+
+    if request.method == 'POST':
+        user_form = UserUpdateForm(request.POST, instance=request.user)
+        profile_form = ProfileUpdateForm(request.POST, request.FILES, instance=profile)
+
+        if user_form.is_valid() and profile_form.is_valid():
+            user_form.save()
+            profile_form.save()
+            return redirect('edit_profile')
+    else:
+        user_form = UserUpdateForm(instance=request.user)
+        profile_form = ProfileUpdateForm(instance=profile)
+
+    return render(request, 'myapp1/edit_profile.html', {
+        'user_form': user_form,
+        'profile_form': profile_form,
+    })
+
+
 def players_roster_view(request):
-    players = VoleyPlayer.objects.all()
+    players = VoleyPlayer.objects.all().order_by('team_name', 'name')
     return render(request, 'myapp1/players_roster.html', {'players': players})
 
 
+@login_required
 def admin_panel_view(request):
     if request.method == 'POST':
-        if not user_is_admin(request.user):
-            raise PermissionDenied
-
         action = request.POST.get('action')
 
         if action == 'create_team':
@@ -125,9 +217,6 @@ def admin_panel_view(request):
 
 @login_required
 def update_user_role_view(request, user_id):
-    if not user_is_admin(request.user):
-        raise PermissionDenied
-
     user_account = get_object_or_404(User, id=user_id)
     profile = ensure_profile(user_account)
 
@@ -148,9 +237,6 @@ def update_user_role_view(request, user_id):
 
 @login_required
 def deactivate_user_view(request, user_id):
-    if not user_is_admin(request.user):
-        raise PermissionDenied
-
     user = get_object_or_404(User, id=user_id, is_active=True)
 
     if request.method == 'POST' and user != request.user:
@@ -162,9 +248,6 @@ def deactivate_user_view(request, user_id):
 
 @login_required
 def update_court_availability_view(request, court_id):
-    if not user_is_admin(request.user):
-        raise PermissionDenied
-
     court = get_object_or_404(Court, id=court_id)
 
     if request.method == 'POST':
