@@ -1,0 +1,54 @@
+{% extends 'myapp1/base.html' %}
+{% load static %}
+
+{% block title %}VolleyMasters - Edit Profile{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' %}
+
+    <main class="inner-page-content">
+        <h1 class="players-page-title">Edit Profile</h1>
+        <p class="players-page-subtitle">Keep your account information up to date</p>
+
+        <section class="content-card">
+            {% if request.GET.updated %}
+            <p class="yellow-link">Your profile was updated successfully.</p>
+            {% endif %}
+
+            <form method="post" class="auth-form">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="form-errors">
+                    {{ form.non_field_errors }}
+                </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="{{ form.full_name.id_for_label }}">Full Name</label>
+                    {{ form.full_name }}
+                    {{ form.full_name.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.email.id_for_label }}">Email</label>
+                    {{ form.email }}
+                    {{ form.email.errors }}
+                </div>
+
+                <div class="player-form-actions">
+                    <button type="submit" class="vm-btn-outline auth-btn save-btn">Save Changes</button>
+                    <a href="{% url 'dashboard' %}" class="vm-btn-outline auth-btn cancel-btn">Back</a>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='edit_profile' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}

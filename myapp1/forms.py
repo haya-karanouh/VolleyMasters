@@ -184,3 +184,57 @@ class StyledSetPasswordForm(SetPasswordForm):
             'class': 'vm-input',
             'placeholder': '********',
         })
+class ProfileUpdateForm(forms.ModelForm):
+    full_name = forms.CharField(
+        max_length=150,
+        widget=forms.TextInput(attrs={
+            'class': 'vm-input',
+            'placeholder': 'John Doe',
+        }),
+    )
+    email = forms.EmailField(
+        widget=forms.EmailInput(attrs={
+            'class': 'vm-input',
+            'placeholder': 'coach@team.com',
+        }),
+    )
+
+    class Meta:
+        model = User
+        fields = ['email']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        if self.instance and self.instance.pk:
+            full_name = f"{self.instance.first_name} {self.instance.last_name}".strip()
+            self.fields['full_name'].initial = full_name
+            self.fields['email'].initial = self.instance.email
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].lower()
+
+        email_exists = User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists()
+        username_exists = User.objects.filter(username__iexact=email).exclude(pk=self.instance.pk).exists()
+
+        if email_exists or username_exists:
+            raise forms.ValidationError('An account with this email already exists.')
+
+        return email
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+
+        full_name = self.cleaned_data['full_name'].strip()
+        name_parts = full_name.split(' ', 1)
+        email = self.cleaned_data['email']
+
+        user.username = email
+        user.email = email
+        user.first_name = name_parts[0] if name_parts else ''
+        user.last_name = name_parts[1] if len(name_parts) > 1 else ''
+
+        if commit:
+            user.save()
+
+        return user

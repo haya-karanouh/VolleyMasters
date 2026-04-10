@@ -1,10 +1,11 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
 from .models import Announcement, PracticeBooking, VoleyPlayer
-from .forms import AnnouncementForm, EmailAuthenticationForm, PracticeBookingForm, SignUpForm, VoleyPlayerForm
+from .forms import AnnouncementForm, EmailAuthenticationForm, PracticeBookingForm, ProfileUpdateForm, SignUpForm, VoleyPlayerForm
 
 
 # Existing CRUD pages
@@ -79,6 +80,18 @@ def signup_view(request):
 def logout_view(request):
     logout(request)
     return redirect('home')
+
+@login_required
+def edit_profile_view(request):
+    if request.method == 'POST':
+        form = ProfileUpdateForm(request.POST, instance=request.user)
+        if form.is_valid():
+            form.save()
+            return redirect(f"{reverse('edit_profile')}?updated=1")
+    else:
+        form = ProfileUpdateForm(instance=request.user)
+
+    return render(request, 'myapp1/edit_profile.html', {'form': form})
 
 
 def players_roster_view(request):
