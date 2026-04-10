@@ -1,11 +1,24 @@
+from functools import wraps
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
+
 from .models import Announcement, PracticeBooking, VoleyPlayer
 from .forms import AnnouncementForm, EmailAuthenticationForm, PracticeBookingForm, ProfileUpdateForm, SignUpForm, VoleyPlayerForm
+
+
+def staff_required(view_func):
+    @wraps(view_func)
+    @login_required
+    def _wrapped_view(request, *args, **kwargs):
+        if not request.user.is_staff:
+            raise PermissionDenied
+        return view_func(request, *args, **kwargs)
+    return _wrapped_view
 
 
 # Existing CRUD pages
@@ -13,6 +26,22 @@ def player_list(request):
     return redirect('players_roster')
 
 
+@staff_required
+def add_player(request):
+    if request.method == 'POST':
+        form = VoleyPlayerForm(request.POST)
+        if form.is_valid():
+            form.save()
+            return redirect('players_roster')
+    else:
+        form = VoleyPlayerForm()
+    return render(request, 'myapp1/player_form.html', {'form': form, 'title': 'Add Player'})
+# Existing CRUD pages
+def player_list(request):
+    return redirect('players_roster')
+
+
+@staff_required
 def add_player(request):
     if request.method == 'POST':
         form = VoleyPlayerForm(request.POST)
@@ -23,7 +52,7 @@ def add_player(request):
         form = VoleyPlayerForm()
     return render(request, 'myapp1/player_form.html', {'form': form, 'title': 'Add Player'})
 
-
+@staff_required
 def update_player(request, player_id):
     player = get_object_or_404(VoleyPlayer, id=player_id)
     if request.method == 'POST':
@@ -35,7 +64,7 @@ def update_player(request, player_id):
         form = VoleyPlayerForm(instance=player)
     return render(request, 'myapp1/player_form.html', {'form': form, 'title': 'Update Player'})
 
-
+@staff_required
 def delete_player(request, player_id):
     player = get_object_or_404(VoleyPlayer, id=player_id)
     if request.method == 'POST':
@@ -84,7 +113,7 @@ def logout_view(request):
 @login_required
 def edit_profile_view(request):
     if request.method == 'POST':
-        form = ProfileUpdateForm(request.POST, instance=request.user)
+        form = ProfileUpdateForm(request.POST, request.FILES, instance=request.user)
         if form.is_valid():
             form.save()
             return redirect(f"{reverse('edit_profile')}?updated=1")
@@ -98,15 +127,15 @@ def players_roster_view(request):
     players = VoleyPlayer.objects.all()
     return render(request, 'myapp1/players_roster.html', {'players': players})
 
+@staff_required
 def admin_panel_view(request):
     users = User.objects.order_by('username')
     return render(request, 'myapp1/admin_panel.html', {'users': users})
 
 
 @login_required
+@staff_required
 def deactivate_user_view(request, user_id):
-    if not request.user.is_staff:
-        raise PermissionDenied
 
     user = get_object_or_404(User, id=user_id, is_active=True)
 
@@ -207,3 +236,12 @@ def dashboard_view(request):
 
 def court_visualization_view(request):
     return render(request, 'myapp1/court_visualization.html')
+
+def staff_required(view_func):
+    @wraps(view_func)
+    @login_required
+    def _wrapped_view(request, *args, **kwargs):
+        if not request.user.is_staff:
+            raise PermissionDenied
+        return view_func(request, *args, **kwargs)
+    return _wrapped_view
