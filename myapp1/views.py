@@ -49,13 +49,13 @@ def home_view(request):
 
 def login_view(request):
     if request.user.is_authenticated:
-        return redirect('dashboard')
+        return redirect('home')
 
     if request.method == 'POST':
         form = EmailAuthenticationForm(request, data=request.POST)
         if form.is_valid():
             login(request, form.get_user())
-            return redirect(request.GET.get('next') or 'dashboard')
+            return redirect('home')
     else:
         form = EmailAuthenticationForm()
     return render(request, 'myapp1/login.html', {'form': form})
@@ -63,14 +63,14 @@ def login_view(request):
 
 def signup_view(request):
     if request.user.is_authenticated:
-        return redirect('dashboard')
+        return redirect('home')
 
     if request.method == 'POST':
         form = SignUpForm(request.POST)
         if form.is_valid():
             user = form.save()
             login(request, user)
-            return redirect('dashboard')
+            return redirect('home')
     else:
         form = SignUpForm()
     return render(request, 'myapp1/signup.html', {'form': form})
@@ -85,12 +85,7 @@ def players_roster_view(request):
     players = VoleyPlayer.objects.all()
     return render(request, 'myapp1/players_roster.html', {'players': players})
 
-
-@login_required
 def admin_panel_view(request):
-    if not request.user.is_staff:
-        raise PermissionDenied
-
     users = User.objects.order_by('username')
     return render(request, 'myapp1/admin_panel.html', {'users': users})
 
@@ -113,9 +108,11 @@ def attendance_view(request):
     return render(request, 'myapp1/attendance.html')
 
 
-@login_required
 def booking_view(request):
     if request.method == 'POST':
+        if not request.user.is_authenticated:
+            return redirect('login')
+
         form = PracticeBookingForm(request.POST)
         if form.is_valid():
             booking = form.save(commit=False)
@@ -132,9 +129,11 @@ def booking_view(request):
     })
 
 
-@login_required
 def announcements_view(request):
     if request.method == 'POST':
+        if not request.user.is_authenticated:
+            return redirect('login')
+
         form = AnnouncementForm(request.POST)
         if form.is_valid():
             announcement = form.save(commit=False)
@@ -189,7 +188,6 @@ def archive_announcement_view(request, announcement_id):
     return redirect('announcements')
 
 
-@login_required
 def dashboard_view(request):
     return render(request, 'myapp1/dashboard.html')
 

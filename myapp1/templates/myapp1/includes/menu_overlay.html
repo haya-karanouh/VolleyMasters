@@ -1,6 +1,5 @@
 <div id="menuOverlay" class="menu-overlay">
-    <button class="close-menu-btn" type="button" onclick="closeMenu()">{{ close_button_text|default:'✕' }}</button>
-
+    <button class="close-menu-btn" type="button" onclick="closeMenu()">✕</button>
     <nav class="menu-overlay-nav">
         <a href="{% url 'home' %}" class="menu-link {% if active_page == 'home' %}active-menu-link{% endif %}">Main</a>
         <a href="{% url 'dashboard' %}" class="menu-link {% if active_page == 'dashboard' %}active-menu-link{% endif %}">Dashboard</a>
