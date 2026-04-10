@@ -17,24 +17,34 @@
             <div class="auth-form-panel">
                 <form method="post" class="auth-form">
                     {% csrf_token %}
+                    {% if form.non_field_errors %}
+                    <div class="form-errors">
+                        {{ form.non_field_errors }}
+                    </div>
+                    {% endif %}
+
                     <div class="form-group">
-                        <label>Full Name</label>
-                        <input type="text" placeholder="John Doe" class="vm-input" required>
+                        <label for="{{ form.full_name.id_for_label }}">Full Name</label>
+                        {{ form.full_name }}
+                        {{ form.full_name.errors }}
                     </div>
 
                     <div class="form-group">
-                        <label>Email</label>
-                        <input type="email" placeholder="coach@team.com" class="vm-input" required>
+                        <label for="{{ form.email.id_for_label }}">Email</label>
+                        {{ form.email }}
+                        {{ form.email.errors }}
                     </div>
 
                     <div class="form-group">
-                        <label>Password</label>
-                        <input type="password" placeholder="********" class="vm-input" required>
+                        <label for="{{ form.password1.id_for_label }}">Password</label>
+                        {{ form.password1 }}
+                        {{ form.password1.errors }}
                     </div>
 
                     <div class="form-group">
-                        <label>Confirm Password</label>
-                        <input type="password" placeholder="********" class="vm-input" required>
+                        <label for="{{ form.password2.id_for_label }}">Confirm Password</label>
+                        {{ form.password2 }}
+                        {{ form.password2.errors }}
                     </div>
 
                     <button type="submit" class="vm-btn-outline auth-btn">Create Account</button>

@@ -230,6 +230,33 @@ a {
     margin-bottom: 10px;
 }
 
+.vm-input {
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 10px;
+    border: 1px solid #2D568F;
+    background: #2D568F;
+    color: white;
+    font-size: 1rem;
+}
+
+.vm-input:focus {
+    outline: none;
+    border-color: #F2D500;
+}
+
+.form-errors,
+.errorlist {
+    color: #ffd7d7;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.errorlist {
+    margin: 8px 0 0;
+    padding-left: 18px;
+}
+
 .forgot-row {
     text-align: right;
     margin-top: -6px;
@@ -589,6 +616,25 @@ a {
     border: 1px solid rgba(255,255,255,0.35);
     border-radius: 10px;
     padding: 8px 12px;
+}
+
+.inline-action-form {
+    margin: 0;
+}
+
+.deactivate-btn {
+    border-color: #ff6b6b;
+    cursor: pointer;
+}
+
+.deactivate-btn:hover {
+    background: #ff6b6b;
+    color: white;
+}
+
+.admin-note {
+    color: rgba(255,255,255,0.72);
+    font-weight: 600;
 }
 .menu-overlay {
     position: fixed;
@@ -1097,6 +1143,38 @@ a {
     font-size: 1.5rem;
 }
 
+.announcement-form {
+    margin-top: 18px;
+}
+
+.announcement-heading-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.announcement-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.announcement-actions form {
+    margin: 0;
+}
+
+.archive-btn {
+    cursor: pointer;
+    border-color: #ffb347;
+}
+
+.archive-btn:hover {
+    background: #ffb347;
+    color: #173D7A;
+}
+
 .announcement-meta {
     color: rgba(255,255,255,0.74);
     margin-bottom: 14px;
@@ -1166,6 +1244,25 @@ a {
     margin-top: 0;
 }
 
+.booking-form {
+    margin-top: 18px;
+}
+
+.booking-time-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+}
+
+.booking-item {
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.booking-item .small-pill {
+    white-space: nowrap;
+}
+
 @media (max-width: 1100px) {
     .stats-grid.three-cols,
     .stats-grid.four-cols,
@@ -1187,6 +1284,10 @@ a {
 
     .inner-page-content {
         padding: 26px 20px 50px 20px;
+    }
+
+    .booking-time-row {
+        grid-template-columns: 1fr;
     }
 }
 .logged-home-section {

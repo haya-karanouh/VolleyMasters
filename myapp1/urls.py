@@ -11,11 +11,14 @@ urlpatterns = [
     # Sprint 1 / roster pages
     path('players-roster/', views.players_roster_view, name='players_roster'),
     path('admin-panel/', views.admin_panel_view, name='admin_panel'),
+    path('admin-panel/users/<int:user_id>/deactivate/', views.deactivate_user_view, name='deactivate_user'),
 
     # Other pages
     path('attendance/', views.attendance_view, name='attendance'),
     path('booking/', views.booking_view, name='booking'),
     path('announcements/', views.announcements_view, name='announcements'),
+    path('announcements/<int:announcement_id>/edit/', views.edit_announcement_view, name='edit_announcement'),
+    path('announcements/<int:announcement_id>/archive/', views.archive_announcement_view, name='archive_announcement'),
     path('dashboard/', views.dashboard_view, name='dashboard'),
     path('court-visualization/', views.court_visualization_view, name='court_visualization'),
 

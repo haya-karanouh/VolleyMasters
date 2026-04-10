@@ -4,94 +4,110 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VolleyMasters - Attendance</title>
+    <title>VolleyMasters - Booking</title>
     <link rel="stylesheet" href="{% static 'myapp1/css/style.css' %}">
 </head>
 <body>
     <div class="app-page">
         <header class="app-topbar">
             <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="topbar-logo">
-            <button class="topbar-menu-btn" type="button" onclick="openMenu()">☰</button>
+            <button class="topbar-menu-btn" type="button" onclick="openMenu()">Menu</button>
         </header>
 
         <main class="inner-page-content">
-            <h1 class="players-page-title">Attendance</h1>
-            <p class="players-page-subtitle">Track session attendance</p>
-
-            <div class="stats-grid three-cols">
-                <div class="stat-box">
-                    <span class="stat-label">Sessions This Week</span>
-                    <h3>3</h3>
-                </div>
-                <div class="stat-box">
-                    <span class="stat-label">Average Attendance</span>
-                    <h3>78%</h3>
-                </div>
-                <div class="stat-box">
-                    <span class="stat-label">Current Rate</span>
-                    <h3>67%</h3>
-                </div>
-            </div>
+            <h1 class="players-page-title">Reserve Practice Time</h1>
+            <p class="players-page-subtitle">Create a court booking for your team practice session</p>
 
             <div class="two-column-layout">
                 <section class="content-card">
-                    <div class="section-title-row">
-                        <h2 class="section-title">Recent Sessions</h2>
-                        <a href="#" class="small-outline-btn">Create Session</a>
-                    </div>
+                    <h2 class="section-title">Create Booking</h2>
 
-                    <div class="session-list">
-                        <div class="session-item">
-                            <div>
-                                <strong>Practice</strong>
-                                <p>01-03-2026</p>
-                            </div>
-                            <a href="#" class="small-outline-btn">View</a>
+                    <form method="post" class="auth-form booking-form">
+                        {% csrf_token %}
+
+                        {% if form.non_field_errors %}
+                        <div class="form-errors">
+                            {{ form.non_field_errors }}
                         </div>
-                        <div class="session-item">
-                            <div>
-                                <strong>Match</strong>
-                                <p>06-03-2026</p>
-                            </div>
-                            <a href="#" class="small-outline-btn">View</a>
+                        {% endif %}
+
+                        <div class="form-group">
+                            <label for="{{ form.team_name.id_for_label }}">Team</label>
+                            {{ form.team_name }}
+                            {{ form.team_name.errors }}
                         </div>
-                        <div class="session-item">
-                            <div>
-                                <strong>Practice</strong>
-                                <p>15-03-2026</p>
-                            </div>
-                            <a href="#" class="small-outline-btn">View</a>
+
+                        <div class="form-group">
+                            <label for="{{ form.court.id_for_label }}">Court</label>
+                            {{ form.court }}
+                            {{ form.court.errors }}
                         </div>
-                    </div>
+
+                        <div class="form-group">
+                            <label for="{{ form.date.id_for_label }}">Date</label>
+                            {{ form.date }}
+                            {{ form.date.errors }}
+                        </div>
+
+                        <div class="booking-time-row">
+                            <div class="form-group">
+                                <label for="{{ form.start_time.id_for_label }}">Start Time</label>
+                                {{ form.start_time }}
+                                {{ form.start_time.errors }}
+                            </div>
+
+                            <div class="form-group">
+                                <label for="{{ form.end_time.id_for_label }}">End Time</label>
+                                {{ form.end_time }}
+                                {{ form.end_time.errors }}
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="{{ form.purpose.id_for_label }}">Practice Focus</label>
+                            {{ form.purpose }}
+                            {{ form.purpose.errors }}
+                        </div>
+
+                        <button type="submit" class="vm-btn-outline auth-btn">Reserve Practice Time</button>
+                    </form>
                 </section>
 
                 <section class="content-card">
-                    <h2 class="section-title">Mark Attendance - March 1 Practice</h2>
+                    <h2 class="section-title">Upcoming Bookings</h2>
 
-                    <div class="attendance-list">
-                        <div class="attendance-item"><span>Mark Garcia</span><span class="status-active">Present</span></div>
-                        <div class="attendance-item"><span>Ashley Williams</span><span class="status-injured">Absent</span></div>
-                        <div class="attendance-item"><span>Lara Garcia</span><span class="status-active">Present</span></div>
-                        <div class="attendance-item"><span>Tom Wilson</span><span class="status-active">Present</span></div>
-                        <div class="attendance-item"><span>Jack Ramsy</span><span class="status-active">Present</span></div>
-                        <div class="attendance-item"><span>Charles Williams</span><span class="status-active">Present</span></div>
-                        <div class="attendance-item"><span>Sami Martinez</span><span class="status-injured">Absent</span></div>
+                    <div class="session-list">
+                        {% for booking in bookings %}
+                        <div class="session-item booking-item">
+                            <div>
+                                <strong>{{ booking.team_name }} - {{ booking.court }}</strong>
+                                <p>{{ booking.date }} from {{ booking.start_time|time:"H:i" }} to {{ booking.end_time|time:"H:i" }}</p>
+                                <p>{{ booking.purpose }}</p>
+                            </div>
+                            <span class="small-pill active-pill">{{ booking.coach.get_full_name|default:booking.coach.username }}</span>
+                        </div>
+                        {% empty %}
+                        <div class="empty-state-card">
+                            <p>No practice times have been reserved yet.</p>
+                        </div>
+                        {% endfor %}
                     </div>
                 </section>
             </div>
         </main>
 
         <div id="menuOverlay" class="menu-overlay">
-            <button class="close-menu-btn" type="button" onclick="closeMenu()">✕</button>
+            <button class="close-menu-btn" type="button" onclick="closeMenu()">Close</button>
             <nav class="menu-overlay-nav">
                 <a href="{% url 'home' %}" class="menu-link">Main</a>
                 <a href="{% url 'dashboard' %}" class="menu-link">Dashboard</a>
                 <a href="{% url 'court_visualization' %}" class="menu-link">Court Visualization</a>
                 <a href="{% url 'players_roster' %}" class="menu-link">Teams</a>
-                <a href="{% url 'booking' %}" class="menu-link">Booking</a>
+                <a href="{% url 'booking' %}" class="menu-link active-menu-link">Booking</a>
                 <a href="{% url 'announcements' %}" class="menu-link">Announcements</a>
-                <a href="{% url 'attendance' %}" class="menu-link active-menu-link">Attendance</a>
+                <a href="{% url 'attendance' %}" class="menu-link">Attendance</a>
                 <a href="{% url 'admin_panel' %}" class="menu-link">Admin Panel</a>
+                <a href="{% url 'logout' %}" class="menu-link logout-menu-link">Log Out</a>
             </nav>
         </div>
     </div>
