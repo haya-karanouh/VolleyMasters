@@ -4,54 +4,70 @@
 {% block title %}VolleyMasters - Edit Profile{% endblock %}
 
 {% block body %}
-<div class="app-page">
-    {% include 'myapp1/includes/app_topbar.html' %}
+<div class="auth-page">
+    <div class="auth-box form-box-wide">
+        <div class="auth-logo-panel">
+            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="auth-logo">
+        </div>
 
-    <main class="inner-page-content">
-        <h1 class="players-page-title">Edit Profile</h1>
-        <p class="players-page-subtitle">Keep your account information up to date</p>
+        <div class="auth-form-panel">
+            <h1 class="auth-title left-title">Edit Profile</h1>
+            <p class="auth-subtitle left-subtitle">Keep your information up to date.</p>
 
-        <section class="content-card">
-            {% if request.GET.updated %}
-            <p class="yellow-link">Your profile was updated successfully.</p>
-            {% endif %}
-
-            <form method="post" enctype="multipart/form-data" class="auth-form profile-edit-form">
+            <form method="post" enctype="multipart/form-data" class="auth-form player-form-custom">
                 {% csrf_token %}
 
-                {% if form.non_field_errors %}
-                <div class="form-errors">
-                    {{ form.non_field_errors }}
-                </div>
+                {% if user_form.non_field_errors %}
+                <div class="form-errors">{{ user_form.non_field_errors }}</div>
+                {% endif %}
+
+                {% if profile_form.non_field_errors %}
+                <div class="form-errors">{{ profile_form.non_field_errors }}</div>
                 {% endif %}
 
                 <div class="form-group">
                     <label>Current Profile Picture</label>
                     {% if request.user.profile.profile_picture %}
-                        <div style="margin-bottom: 12px;">
-                            <img src="{{ request.user.profile.profile_picture.url }}" alt="Profile Picture" style="width: 120px; height: 120px; object-fit: cover; border-radius: 50%; border: 3px solid #F2D500;">
+                        <div style="margin-top: 10px; margin-bottom: 15px;">
+                            <img src="{{ request.user.profile.profile_picture.url }}"
+                                 alt="Profile Picture"
+                                 style="width: 120px; height: 120px; object-fit: cover; border-radius: 50%; border: 3px solid #F2D500;">
                         </div>
                     {% else %}
-                        <p style="color: rgba(255,255,255,0.75); margin-top: 0;">No profile picture uploaded yet.</p>
+                        <p style="color: rgba(255,255,255,0.75); margin-top: 8px;">
+                            No profile picture uploaded yet.
+                        </p>
                     {% endif %}
                 </div>
 
                 <div class="form-group">
-                    <label for="{{ form.profile_picture.id_for_label }}">Upload New Profile Picture</label>
-                    {{ form.profile_picture }}
-                    {{ form.profile_picture.errors }}
+                    <label for="{{ profile_form.profile_picture.id_for_label }}">Upload New Profile Picture</label>
+                    {{ profile_form.profile_picture }}
+                    {{ profile_form.profile_picture.errors }}
                 </div>
 
                 <div class="form-group">
-                    <label for="{{ form.full_name.id_for_label }}">Full Name</label>
-                    {{ form.full_name }}
-                    {{ form.full_name.errors }}
+                    <label for="{{ user_form.full_name.id_for_label }}">Full Name</label>
+                    {{ user_form.full_name }}
+                    {{ user_form.full_name.errors }}
                 </div>
 
                 <div class="form-group">
-                    <label for="{{ form.email.id_for_label }}">Email</label>
-                    {{ form.email }}
-                    {{ form.email.errors }}
+                    <label for="{{ user_form.email.id_for_label }}">Email</label>
+                    {{ user_form.email }}
+                    {{ user_form.email.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ profile_form.phone_number.id_for_label }}">Phone Number</label>
+                    {{ profile_form.phone_number }}
+                    {{ profile_form.phone_number.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ profile_form.bio.id_for_label }}">Bio</label>
+                    {{ profile_form.bio }}
+                    {{ profile_form.bio.errors }}
                 </div>
 
                 <div class="player-form-actions">
@@ -59,13 +75,7 @@
                     <a href="{% url 'dashboard' %}" class="vm-btn-outline auth-btn cancel-btn">Back</a>
                 </div>
             </form>
-        </section>
-    </main>
-
-    {% include 'myapp1/includes/menu_overlay.html' with active_page='edit_profile' %}
+        </div>
+    </div>
 </div>
-{% endblock %}
-
-{% block scripts %}
-{% include 'myapp1/includes/menu_script.html' %}
 {% endblock %}

@@ -43,22 +43,28 @@
                     </div>
                 </div>
 
+                {% if request.user.is_staff %}
                 <div class="player-card-actions">
                     <a href="{% url 'update_player' player.id %}" class="player-card-btn">Edit</a>
                     <a href="{% url 'delete_player' player.id %}" class="player-card-btn delete-card-btn">Delete</a>
                 </div>
+{% endif %}
             </div>
             {% empty %}
             <div class="empty-state-card">
                 <p>No players found yet.</p>
+                {% if request.user.is_staff %}
                 <a href="{% url 'add_player' %}" class="vm-btn-outline">Add First Player</a>
+                {% endif %}
             </div>
             {% endfor %}
         </div>
 
-        <div class="players-add-wrap">
-            <a href="{% url 'add_player' %}" class="vm-btn-outline">Add New Player</a>
-        </div>
+                {% if request.user.is_staff %}
+            <div class="players-add-wrap">
+                <a href="{% url 'add_player' %}" class="vm-btn-outline">Add New Player</a>
+            </div>
+            {% endif %}
     </main>
 
     {% include 'myapp1/includes/menu_overlay.html' with active_page='players_roster' %}
