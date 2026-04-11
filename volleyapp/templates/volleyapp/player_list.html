@@ -57,7 +57,7 @@
     </div>
     <table>
         <tr>
-            <th>ID</th><th>Name</th><th>Position</th>
+            <th>ID</th><th>Name</th><th>Position</th><th>Attendance</th>
             <th>Team</th><th>Date Joined</th><th>Salary</th><th>Contact</th><th>Actions</th>
         </tr>
         {% if players %}
@@ -66,6 +66,7 @@
                 <td>{{ player.id }}</td>
                 <td>{{ player.name }}</td>
                 <td>{{ player.position }}</td>
+                <td>{% if player.attendance_rate is not None %}{{ player.attendance_rate|floatformat:0 }}%{% else %}N/A{% endif %}</td>
                 <td>{% if player.team %}{{ player.team.name }}{% else %}—{% endif %}</td>
                 <td>{{ player.date_joined }}</td>
                 <td>${{ player.salary }}</td>
@@ -77,7 +78,7 @@
             </tr>
             {% endfor %}
         {% else %}
-            <tr><td colspan="8" class="no-data">No players yet. Add one!</td></tr>
+            <tr><td colspan="9" class="no-data">No players yet. Add one!</td></tr>
         {% endif %}
     </table>
 </body>

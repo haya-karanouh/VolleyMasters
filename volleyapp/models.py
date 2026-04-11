@@ -11,6 +11,18 @@ class Team(models.Model):
     def __str__(self):
         return self.name
 
+class Attendance(models.Model):
+    player = models.ForeignKey('VoleyPlayer', on_delete=models.CASCADE, related_name='attendance')
+    date = models.DateField()
+    attended = models.BooleanField()
+
+    class Meta:
+        unique_together = ('player', 'date')
+        ordering = ['-date']
+
+    def __str__(self):
+        return f"{self.player.name} - {self.date} ({'Present' if self.attended else 'Absent'})"
+
 class VoleyPlayer(models.Model):
     name = models.CharField(max_length=100)
     position = models.CharField(max_length=50)

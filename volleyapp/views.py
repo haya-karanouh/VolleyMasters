@@ -1,3 +1,4 @@
+from django.db.models import Count, Q, Case, When, Value, FloatField, ExpressionWrapper, F
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import VoleyPlayer, Team
 from .forms import VoleyPlayerForm, TeamForm
@@ -39,7 +40,10 @@ def player_list(request):
     selected_team_id = request.GET.get('team', '').strip()
     selected_position = request.GET.get('position', '').strip()
 
-    players = VoleyPlayer.objects.select_related('team').all()
+    players = VoleyPlayer.objects.select_related('team').annotate(
+        total_sessions=Count('attendance'),
+        attended_sessions=Count('attendance', filter=Q(attendance__attended=True)),
+    )
 
     if search_query:
         players = players.filter(name__icontains=search_query)
@@ -48,7 +52,16 @@ def player_list(request):
     if selected_position:
         players = players.filter(position=selected_position)
 
-    players = players.order_by('name')
+    players = players.annotate(
+        attendance_rate=Case(
+            When(total_sessions=0, then=Value(None)),
+            default=ExpressionWrapper(
+                F('attended_sessions') * Value(100.0) / F('total_sessions'),
+                output_field=FloatField(),
+            ),
+            output_field=FloatField(),
+        )
+    ).order_by('name')
     teams = Team.objects.all()
     positions = VoleyPlayer.objects.order_by('position').values_list('position', flat=True).distinct()
 
