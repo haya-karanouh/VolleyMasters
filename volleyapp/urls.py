@@ -9,4 +9,5 @@ urlpatterns = [
     path('teams/', views.team_list, name='team_list'),
     path('teams/add/', views.team_add, name='team_add'),
     path('teams/edit/<int:pk>/', views.team_edit, name='team_edit'),
+    path('teams/archive/<int:pk>/', views.team_archive, name='team_archive'),
 ]

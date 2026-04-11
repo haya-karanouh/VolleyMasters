@@ -8,6 +8,7 @@
         .btn { border-radius: 6px; padding: 8px 16px; font-size: 14px; text-decoration: none; cursor: pointer; border: none; }
         .btn-add { background: #27ae60; color: white; display: inline-block; margin-bottom: 20px; }
         .btn-edit { background: #2980b9; color: white; }
+        .btn-archive { background: #d35400; color: white; }
         .btn-back { background: #95a5a6; color: white; margin-bottom: 20px; display: inline-block; }
         table { border-collapse: collapse; width: 100%; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
         th { background: #2c3e50; padding: 14px 16px; color: white; text-align: left; }
@@ -39,6 +40,10 @@
                 <td>{{ team.description|truncatewords:10 }}</td>
                 <td>
                     <a href="{% url 'team_edit' team.pk %}" class="btn btn-edit">Edit</a>
+                    <form action="{% url 'team_archive' team.pk %}" method="post" style="display:inline; margin-left: 6px;">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-archive">Archive</button>
+                    </form>
                 </td>
             </tr>
             {% endfor %}

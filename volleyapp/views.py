@@ -3,8 +3,15 @@ from .models import VoleyPlayer, Team
 from .forms import VoleyPlayerForm, TeamForm
 
 def team_list(request):
-    all_teams = Team.objects.all()
-    return render(request, 'volleyapp/team_list.html', {'teams': all_teams})
+    active_teams = Team.objects.filter(is_active=True)
+    return render(request, 'volleyapp/team_list.html', {'teams': active_teams})
+
+def team_archive(request, pk):
+    team = get_object_or_404(Team, pk=pk)
+    if request.method == 'POST':
+        team.is_active = False
+        team.save(update_fields=['is_active'])
+    return redirect('team_list')
 
 def team_edit(request, pk):
     team = get_object_or_404(Team, pk=pk)
