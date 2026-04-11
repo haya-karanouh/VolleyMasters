@@ -10,6 +10,11 @@
         .btn-teams { background: #3498db; color: white; display: inline-block; margin-bottom: 20px; margin-left: 10px; }
         .btn-edit { background: #2980b9; color: white; }
         .btn-delete { background: #e74c3c; color: white; }
+        .filter-bar { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
+        .filter-group { display: flex; align-items: center; gap: 8px; }
+        .filter-input, .filter-select { padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; }
+        .filter-input { min-width: 250px; }
+        .filter-select { min-width: 180px; }
         table { border-collapse: collapse; width: 100%; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
         th { background: #2c3e50; padding: 14px 16px; color: white; text-align: left; }
         td { border-bottom: 1px solid #eee; padding: 12px 16px; }
@@ -19,6 +24,33 @@
 </head>
 <body>
     <h1>Volleyball Players</h1>
+    <div class="filter-bar">
+        <form method="get">
+            <div class="filter-group">
+                <input type="search" name="search" placeholder="Search players by name" value="{{ search_query }}" class="filter-input">
+            </div>
+            <div class="filter-group">
+                <select name="team" class="filter-select">
+                    <option value="">All Teams</option>
+                    {% for team in teams %}
+                        <option value="{{ team.id }}" {% if team.id|stringformat:"s" == selected_team_id %}selected{% endif %}>{{ team.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <select name="position" class="filter-select">
+                    <option value="">All Positions</option>
+                    {% for pos in positions %}
+                        <option value="{{ pos }}" {% if pos == selected_position %}selected{% endif %}>{{ pos }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <button type="submit" class="btn btn-add">Search</button>
+                <a href="{% url 'player_list' %}" class="btn btn-teams">Reset</a>
+            </div>
+        </form>
+    </div>
     <div>
         <a href="{% url 'player_add' %}" class="btn btn-add">+ Add New Player</a>
         <a href="{% url 'team_list' %}" class="btn btn-teams">📋 Manage Teams</a>

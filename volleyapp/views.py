@@ -28,8 +28,32 @@ def team_add(request):
     return render(request, 'volleyapp/team_form.html', {'form': form, 'title': 'Add Team'})
 
 def player_list(request):
-    all_players = VoleyPlayer.objects.all()
-    return render(request, 'volleyapp/player_list.html', {'players': all_players})
+    search_query = request.GET.get('search', '').strip()
+    selected_team_id = request.GET.get('team', '').strip()
+    selected_position = request.GET.get('position', '').strip()
+
+    players = VoleyPlayer.objects.select_related('team').all()
+
+    if search_query:
+        players = players.filter(name__icontains=search_query)
+    if selected_team_id:
+        players = players.filter(team_id=selected_team_id)
+    if selected_position:
+        players = players.filter(position=selected_position)
+
+    players = players.order_by('name')
+    teams = Team.objects.all()
+    positions = VoleyPlayer.objects.order_by('position').values_list('position', flat=True).distinct()
+
+    context = {
+        'players': players,
+        'teams': teams,
+        'positions': positions,
+        'search_query': search_query,
+        'selected_team_id': selected_team_id,
+        'selected_position': selected_position,
+    }
+    return render(request, 'volleyapp/player_list.html', context)
 
 def player_add(request):
     if request.method == 'POST':
