@@ -1,7 +1,7 @@
 from django.db.models import Count, Q, Case, When, Value, FloatField, ExpressionWrapper, F
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import VoleyPlayer, Team, Booking
-from .forms import VoleyPlayerForm, TeamForm
+from .forms import VoleyPlayerForm, TeamForm, AttendanceForm
 
 def team_list(request):
     active_teams = Team.objects.filter(is_active=True)
@@ -74,6 +74,18 @@ def player_list(request):
         'selected_position': selected_position,
     }
     return render(request, 'volleyapp/player_list.html', context)
+
+
+def attendance_add(request):
+    if request.method == 'POST':
+        form = AttendanceForm(request.POST)
+        if form.is_valid():
+            form.save()
+            return redirect('player_list')
+    else:
+        form = AttendanceForm()
+    return render(request, 'volleyapp/attendance_form.html', {'form': form, 'title': 'Add Attendance'})
+
 
 def booking_list(request):
     bookings = Booking.objects.select_related('player', 'team').filter(is_active=True).order_by('-date')

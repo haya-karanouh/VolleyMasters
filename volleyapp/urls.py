@@ -12,4 +12,5 @@ urlpatterns = [
     path('teams/archive/<int:pk>/', views.team_archive, name='team_archive'),
     path('bookings/', views.booking_list, name='booking_list'),
     path('bookings/cancel/<int:pk>/', views.booking_cancel, name='booking_cancel'),
+    path('attendance/add/', views.attendance_add, name='attendance_add'),
 ]
