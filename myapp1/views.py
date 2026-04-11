@@ -65,6 +65,13 @@ def build_game_lineup(game):
         )
 
 
+def get_manageable_game(request, game_id):
+    queryset = Game.objects.all()
+    if not user_is_admin(request.user):
+        queryset = queryset.filter(coach=request.user)
+    return get_object_or_404(queryset, id=game_id)
+
+
 def render_admin_panel(request, team_form=None, court_form=None):
     users = User.objects.order_by('username')
     for user_account in users:
@@ -192,6 +199,9 @@ def players_roster_view(request):
 
 @login_required
 def admin_panel_view(request):
+    if not user_is_admin(request.user):
+        raise PermissionDenied
+
     if request.method == 'POST':
         action = request.POST.get('action')
 
@@ -388,7 +398,7 @@ def cancel_game_view(request, game_id):
     if not user_is_coach(request.user):
         raise PermissionDenied
 
-    game = get_object_or_404(Game, id=game_id)
+    game = get_manageable_game(request, game_id)
 
     if request.method == 'POST':
         game.status = 'Cancelled'
@@ -402,12 +412,37 @@ def delete_game_view(request, game_id):
     if not user_is_coach(request.user):
         raise PermissionDenied
 
-    game = get_object_or_404(Game, id=game_id)
+    game = get_manageable_game(request, game_id)
 
     if request.method == 'POST':
         game.delete()
 
     return redirect('dashboard')
+
+
+@login_required
+def edit_game_view(request, game_id):
+    if not user_is_coach(request.user):
+        raise PermissionDenied
+
+    game = get_manageable_game(request, game_id)
+
+    if request.method == 'POST':
+        form = GameForm(request.POST, instance=game)
+        if form.is_valid():
+            with transaction.atomic():
+                updated_game = form.save()
+                build_game_lineup(updated_game)
+            return redirect('dashboard')
+    else:
+        form = GameForm(instance=game)
+
+    return render(request, 'myapp1/game_form.html', {
+        'form': form,
+        'game': game,
+        'title': 'Edit Game Details',
+        'submit_label': 'Save Game Details',
+    })
 
 
 @login_required

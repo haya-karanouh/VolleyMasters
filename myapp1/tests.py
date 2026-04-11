@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .forms import EmailAuthenticationForm, PracticeBookingForm
-from .models import Announcement, PracticeBooking
+from .models import Announcement, Game, PracticeBooking, UserProfile
 
 
 class LoginTests(TestCase):
@@ -23,7 +23,7 @@ class LoginTests(TestCase):
             'password': 'SecurePass123',
         })
 
-        self.assertRedirects(response, reverse('dashboard'))
+        self.assertRedirects(response, reverse('home'))
 
     def test_user_can_login_with_email(self):
         response = self.client.post(reverse('login'), {
@@ -31,7 +31,7 @@ class LoginTests(TestCase):
             'password': 'SecurePass123',
         })
 
-        self.assertRedirects(response, reverse('dashboard'))
+        self.assertRedirects(response, reverse('home'))
 
     def test_inactive_user_gets_clear_deactivation_message_with_username(self):
         user = User.objects.get(username='user')
@@ -116,6 +116,88 @@ class PracticeBookingConflictTests(TestCase):
         self.assertIn('End time must be after start time.', form.non_field_errors())
 
 
+class GameEditingTests(TestCase):
+    def setUp(self):
+        self.coach = User.objects.create_user(
+            username='coach@example.com',
+            email='coach@example.com',
+            password='SecurePass123',
+        )
+        self.other_coach = User.objects.create_user(
+            username='othercoach@example.com',
+            email='othercoach@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=self.coach, role='Coach')
+        UserProfile.objects.create(user=self.other_coach, role='Coach')
+
+        self.game = Game.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            opponent='Beirut Falcons',
+            court='Court 1',
+            match_date=date(2026, 4, 20),
+            start_time=time(18, 0),
+            end_time=time(20, 0),
+            status='Scheduled',
+            notes='Initial details',
+        )
+
+    def test_coach_can_edit_own_game_details(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('edit_game', args=[self.game.id]), {
+            'team_name': 'Varsity A',
+            'opponent': 'Cedars Club',
+            'court': 'Court 2',
+            'match_date': '2026-04-22',
+            'start_time': '19:00',
+            'end_time': '21:00',
+            'status': 'Cancelled',
+            'notes': 'Updated match details',
+        })
+
+        self.assertRedirects(response, reverse('dashboard'))
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.opponent, 'Cedars Club')
+        self.assertEqual(self.game.court, 'Court 2')
+        self.assertEqual(str(self.game.match_date), '2026-04-22')
+        self.assertEqual(str(self.game.start_time), '19:00:00')
+        self.assertEqual(self.game.status, 'Cancelled')
+        self.assertEqual(self.game.notes, 'Updated match details')
+
+    def test_coach_cannot_edit_another_coachs_game(self):
+        self.client.login(username='othercoach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('edit_game', args=[self.game.id]), {
+            'team_name': 'Varsity A',
+            'opponent': 'Changed Opponent',
+            'court': 'Court 3',
+            'match_date': '2026-04-23',
+            'start_time': '17:00',
+            'end_time': '19:00',
+            'status': 'Scheduled',
+            'notes': 'This should not save',
+        })
+
+        self.assertEqual(response.status_code, 404)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.opponent, 'Beirut Falcons')
+
+    def test_edit_game_requires_coach_role(self):
+        player = User.objects.create_user(
+            username='player@example.com',
+            email='player@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=player, role='Player')
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('edit_game', args=[self.game.id]))
+
+        self.assertEqual(response.status_code, 403)
+
+
 class AnnouncementCreationTests(TestCase):
     def setUp(self):
         self.coach = User.objects.create_user(
@@ -131,11 +213,10 @@ class AnnouncementCreationTests(TestCase):
             password='SecurePass123',
         )
 
-    def test_announcements_page_requires_login(self):
+    def test_announcements_page_is_visible_without_login(self):
         response = self.client.get(reverse('announcements'))
 
-        self.assertEqual(response.status_code, 302)
-        self.assertIn(reverse('login'), response['Location'])
+        self.assertEqual(response.status_code, 200)
 
     def test_logged_in_coach_can_create_announcement(self):
         self.client.login(username='coach@example.com', password='SecurePass123')

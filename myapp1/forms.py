@@ -320,7 +320,7 @@ class GameForm(forms.ModelForm):
 
     class Meta:
         model = Game
-        fields = ['team_name', 'opponent', 'court', 'match_date', 'start_time', 'end_time', 'notes']
+        fields = ['team_name', 'opponent', 'court', 'match_date', 'start_time', 'end_time', 'status', 'notes']
         widgets = {
             'opponent': forms.TextInput(attrs={
                 'class': 'vm-input',
@@ -329,6 +329,7 @@ class GameForm(forms.ModelForm):
             'match_date': forms.DateInput(attrs={'class': 'vm-input', 'type': 'date'}),
             'start_time': forms.TimeInput(attrs={'class': 'vm-input', 'type': 'time'}),
             'end_time': forms.TimeInput(attrs={'class': 'vm-input', 'type': 'time'}),
+            'status': forms.Select(attrs={'class': 'vm-input'}),
             'notes': forms.Textarea(attrs={
                 'class': 'vm-input',
                 'rows': 3,

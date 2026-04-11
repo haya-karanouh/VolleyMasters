@@ -20,6 +20,7 @@ urlpatterns = [
     path('announcements/<int:announcement_id>/edit/', views.edit_announcement_view, name='edit_announcement'),
     path('announcements/<int:announcement_id>/archive/', views.archive_announcement_view, name='archive_announcement'),
     path('dashboard/', views.dashboard_view, name='dashboard'),
+    path('games/<int:game_id>/edit/', views.edit_game_view, name='edit_game'),
     path('games/<int:game_id>/cancel/', views.cancel_game_view, name='cancel_game'),
     path('games/<int:game_id>/delete/', views.delete_game_view, name='delete_game'),
     path('games/<int:game_id>/lineup/', views.game_lineup_view, name='game_lineup'),

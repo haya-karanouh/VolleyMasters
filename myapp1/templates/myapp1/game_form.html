@@ -1,0 +1,89 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}VolleyMasters - {{ title }}{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' %}
+
+    <main class="inner-page-content">
+        <h1 class="players-page-title">{{ title }}</h1>
+        <p class="players-page-subtitle">Update match information so coaches and players see the latest details.</p>
+
+        <section class="content-card form-box-wide">
+            <h2 class="section-title">{{ game.team_name }} vs {{ game.opponent }}</h2>
+
+            <form method="post" class="auth-form announcement-form">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="form-errors">
+                    {{ form.non_field_errors }}
+                </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="{{ form.team_name.id_for_label }}">Team</label>
+                    {{ form.team_name }}
+                    {{ form.team_name.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.opponent.id_for_label }}">Opponent</label>
+                    {{ form.opponent }}
+                    {{ form.opponent.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.court.id_for_label }}">Court</label>
+                    {{ form.court }}
+                    {{ form.court.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.match_date.id_for_label }}">Match Date</label>
+                    {{ form.match_date }}
+                    {{ form.match_date.errors }}
+                </div>
+
+                <div class="booking-time-row">
+                    <div class="form-group">
+                        <label for="{{ form.start_time.id_for_label }}">Start Time</label>
+                        {{ form.start_time }}
+                        {{ form.start_time.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.end_time.id_for_label }}">End Time</label>
+                        {{ form.end_time }}
+                        {{ form.end_time.errors }}
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.status.id_for_label }}">Status</label>
+                    {{ form.status }}
+                    {{ form.status.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.notes.id_for_label }}">Notes</label>
+                    {{ form.notes }}
+                    {{ form.notes.errors }}
+                </div>
+
+                <div class="player-form-actions">
+                    <button type="submit" class="vm-btn-outline auth-btn save-btn">{{ submit_label }}</button>
+                    <a href="{% url 'dashboard' %}" class="vm-btn-outline auth-btn cancel-btn">Cancel</a>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='dashboard' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}
