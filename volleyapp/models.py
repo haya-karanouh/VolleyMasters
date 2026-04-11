@@ -23,6 +23,18 @@ class Attendance(models.Model):
     def __str__(self):
         return f"{self.player.name} - {self.date} ({'Present' if self.attended else 'Absent'})"
 
+class Booking(models.Model):
+    player = models.ForeignKey('VoleyPlayer', on_delete=models.CASCADE, related_name='bookings')
+    team = models.ForeignKey(Team, on_delete=models.CASCADE, related_name='bookings')
+    date = models.DateField()
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['-date']
+
+    def __str__(self):
+        return f"{self.player.name} booking for {self.team.name} on {self.date}"
+
 class VoleyPlayer(models.Model):
     name = models.CharField(max_length=100)
     position = models.CharField(max_length=50)

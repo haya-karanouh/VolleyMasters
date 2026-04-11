@@ -1,6 +1,6 @@
 from django.db.models import Count, Q, Case, When, Value, FloatField, ExpressionWrapper, F
 from django.shortcuts import render, redirect, get_object_or_404
-from .models import VoleyPlayer, Team
+from .models import VoleyPlayer, Team, Booking
 from .forms import VoleyPlayerForm, TeamForm
 
 def team_list(request):
@@ -74,6 +74,19 @@ def player_list(request):
         'selected_position': selected_position,
     }
     return render(request, 'volleyapp/player_list.html', context)
+
+def booking_list(request):
+    bookings = Booking.objects.select_related('player', 'team').filter(is_active=True).order_by('-date')
+    return render(request, 'volleyapp/booking_list.html', {'bookings': bookings})
+
+
+def booking_cancel(request, pk):
+    booking = get_object_or_404(Booking, pk=pk)
+    if request.method == 'POST':
+        booking.is_active = False
+        booking.save(update_fields=['is_active'])
+    return redirect('booking_list')
+
 
 def player_add(request):
     if request.method == 'POST':
