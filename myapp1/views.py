@@ -4,9 +4,12 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.urls import reverse
 
 from .models import (
     Announcement,
+    AttendanceRecord,
+    AttendanceSession,
     Court,
     Game,
     GameLineup,
@@ -17,6 +20,7 @@ from .models import (
 )
 from .forms import (
     AnnouncementForm,
+    AttendanceSessionForm,
     CourtForm,
     EmailAuthenticationForm,
     GameForm,
@@ -51,6 +55,10 @@ def user_can_manage_game(user, game):
     return user_is_admin(user) or (user.is_authenticated and game.coach_id == user.id)
 
 
+def user_can_manage_attendance_session(user, session):
+    return user_is_admin(user) or (user.is_authenticated and session.coach_id == user.id)
+
+
 def build_game_lineup(game):
     GameLineup.objects.filter(game=game).delete()
 
@@ -66,6 +74,22 @@ def build_game_lineup(game):
             assigned_position=player.position,
             jersey_snapshot=player.jersey_number or '',
             display_order=index,
+        )
+
+
+def build_attendance_records(session):
+    AttendanceRecord.objects.filter(session=session).delete()
+
+    players = VoleyPlayer.objects.filter(
+        status='Active',
+        team_name=session.team_name,
+    ).order_by('name')
+
+    for player in players:
+        AttendanceRecord.objects.create(
+            session=session,
+            player=player,
+            status='Absent',
         )
 
 
@@ -284,8 +308,94 @@ def update_court_availability_view(request, court_id):
     return redirect('admin_panel')
 
 
+@login_required
 def attendance_view(request):
-    return render(request, 'myapp1/attendance.html')
+    can_manage_attendance = user_is_coach(request.user)
+    session_form = AttendanceSessionForm() if can_manage_attendance else None
+    sessions = AttendanceSession.objects.select_related('coach').prefetch_related('records__player')
+
+    selected_session = None
+    selected_session_id = request.GET.get('session')
+    if selected_session_id:
+        selected_session = get_object_or_404(
+            AttendanceSession.objects.prefetch_related('records__player'),
+            id=selected_session_id,
+        )
+    elif sessions:
+        selected_session = sessions[0]
+
+    if request.method == 'POST':
+        if not can_manage_attendance:
+            raise PermissionDenied
+
+        action = request.POST.get('action')
+
+        if action == 'create_session':
+            session_form = AttendanceSessionForm(request.POST)
+            if session_form.is_valid():
+                with transaction.atomic():
+                    session = session_form.save(commit=False)
+                    session.coach = request.user
+                    session.save()
+                    build_attendance_records(session)
+                return redirect(f"{reverse('attendance')}?session={session.id}")
+        elif action == 'save_attendance':
+            session = get_object_or_404(
+                AttendanceSession.objects.prefetch_related('records__player'),
+                id=request.POST.get('session_id'),
+            )
+            if not user_can_manage_attendance_session(request.user, session):
+                raise PermissionDenied
+
+            valid_statuses = {choice[0] for choice in AttendanceRecord.STATUS_CHOICES}
+            with transaction.atomic():
+                for record in session.records.all():
+                    submitted_status = request.POST.get(f'attendance_{record.id}')
+                    if submitted_status in valid_statuses:
+                        record.status = submitted_status
+                        record.save(update_fields=['status'])
+            return redirect(f"{reverse('attendance')}?session={session.id}")
+
+    weekly_sessions = AttendanceSession.objects.prefetch_related('records').all()[:8]
+    total_sessions = weekly_sessions.count()
+    total_records = sum(session.records.count() for session in weekly_sessions)
+    present_like_total = sum(
+        session.records.filter(status__in=['Present', 'Late']).count()
+        for session in weekly_sessions
+    )
+    late_total = sum(session.records.filter(status='Late').count() for session in weekly_sessions)
+    excused_total = sum(session.records.filter(status='Excused').count() for session in weekly_sessions)
+    average_attendance = round((present_like_total / total_records) * 100) if total_records else 0
+
+    session_summaries = []
+    for session in sessions[:5]:
+        session_records = session.records.all()
+        record_count = len(session_records)
+        if record_count:
+            attendance_rate = round(
+                (sum(1 for record in session_records if record.status in ['Present', 'Late']) / record_count) * 100
+            )
+        else:
+            attendance_rate = 0
+        session_summaries.append((session, attendance_rate))
+
+    selected_records = selected_session.records.select_related('player') if selected_session else []
+
+    return render(request, 'myapp1/attendance.html', {
+        'can_manage_attendance': can_manage_attendance,
+        'session_form': session_form,
+        'sessions': sessions,
+        'session_summaries': session_summaries,
+        'selected_session': selected_session,
+        'selected_records': selected_records,
+        'attendance_status_choices': AttendanceRecord.STATUS_CHOICES,
+        'stats': {
+            'total_sessions': total_sessions,
+            'average_attendance': average_attendance,
+            'late_total': late_total,
+            'excused_total': excused_total,
+        },
+    })
 
 
 def booking_view(request):

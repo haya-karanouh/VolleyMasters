@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 
 from .models import (
     Announcement,
+    AttendanceSession,
     Court,
     Game,
     PracticeBooking,
@@ -303,6 +304,30 @@ class AnnouncementForm(forms.ModelForm):
                 'class': 'vm-input',
                 'placeholder': 'Share the update your team needs to know...',
                 'rows': 5,
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['team_name'].choices = get_team_choices()
+
+
+class AttendanceSessionForm(forms.ModelForm):
+    team_name = forms.ChoiceField(widget=forms.Select(attrs={'class': 'vm-input'}))
+
+    class Meta:
+        model = AttendanceSession
+        fields = ['team_name', 'session_name', 'session_date', 'notes']
+        widgets = {
+            'session_name': forms.TextInput(attrs={
+                'class': 'vm-input',
+                'placeholder': 'Morning Practice',
+            }),
+            'session_date': forms.DateInput(attrs={'class': 'vm-input', 'type': 'date'}),
+            'notes': forms.Textarea(attrs={
+                'class': 'vm-input',
+                'rows': 3,
+                'placeholder': 'Optional attendance notes...',
             }),
         }
 

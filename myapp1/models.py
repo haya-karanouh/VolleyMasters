@@ -116,6 +116,41 @@ class Announcement(models.Model):
         return self.title
 
 
+class AttendanceSession(models.Model):
+    coach = models.ForeignKey(User, on_delete=models.CASCADE, related_name='attendance_sessions')
+    team_name = models.CharField(max_length=50)
+    session_name = models.CharField(max_length=120)
+    session_date = models.DateField()
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-session_date', '-created_at']
+
+    def __str__(self):
+        return f"{self.team_name} - {self.session_name}"
+
+
+class AttendanceRecord(models.Model):
+    STATUS_CHOICES = [
+        ('Present', 'Present'),
+        ('Late', 'Late'),
+        ('Excused', 'Excused'),
+        ('Absent', 'Absent'),
+    ]
+
+    session = models.ForeignKey(AttendanceSession, on_delete=models.CASCADE, related_name='records')
+    player = models.ForeignKey(VoleyPlayer, on_delete=models.CASCADE, related_name='attendance_records')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Absent')
+
+    class Meta:
+        ordering = ['player__name']
+        unique_together = ('session', 'player')
+
+    def __str__(self):
+        return f"{self.session} - {self.player.name}: {self.status}"
+
+
 class Game(models.Model):
     STATUS_CHOICES = [
         ('Scheduled', 'Scheduled'),

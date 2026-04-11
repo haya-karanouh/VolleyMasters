@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .forms import EmailAuthenticationForm, PracticeBookingForm
-from .models import Announcement, Game, PracticeBooking, UserProfile
+from .models import Announcement, AttendanceRecord, AttendanceSession, Game, PracticeBooking, UserProfile, VoleyPlayer
 
 
 class LoginTests(TestCase):
@@ -562,3 +562,122 @@ class DashboardAndBookingAccessTests(TestCase):
 
         self.assertRedirects(response, reverse('booking'))
         self.assertEqual(PracticeBooking.objects.count(), 1)
+
+
+class AttendanceTrackingTests(TestCase):
+    def setUp(self):
+        self.coach = User.objects.create_user(
+            username='coach@example.com',
+            email='coach@example.com',
+            password='SecurePass123',
+        )
+        self.player_user = User.objects.create_user(
+            username='player@example.com',
+            email='player@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=self.coach, role='Coach')
+        UserProfile.objects.create(user=self.player_user, role='Player')
+        self.player_one = VoleyPlayer.objects.create(
+            name='Ali Hassan',
+            dateJoined=date(2026, 1, 10),
+            position='Setter',
+            jersey_number='7',
+            team_name='Varsity A',
+            status='Active',
+            salary='1000.00',
+            contactPerson='Coach A',
+        )
+        self.player_two = VoleyPlayer.objects.create(
+            name='Maya Nader',
+            dateJoined=date(2026, 1, 12),
+            position='Libero',
+            jersey_number='3',
+            team_name='Varsity A',
+            status='Active',
+            salary='1000.00',
+            contactPerson='Coach B',
+        )
+
+    def test_attendance_page_requires_login(self):
+        response = self.client.get(reverse('attendance'))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('login'), response['Location'])
+
+    def test_coach_can_create_attendance_session(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('attendance'), {
+            'action': 'create_session',
+            'team_name': 'Varsity A',
+            'session_name': 'Morning Practice',
+            'session_date': '2026-04-11',
+            'notes': 'Focus on receive drills',
+        })
+
+        session = AttendanceSession.objects.get(session_name='Morning Practice')
+        self.assertRedirects(response, f"{reverse('attendance')}?session={session.id}")
+        self.assertEqual(session.coach, self.coach)
+        self.assertEqual(session.records.count(), 2)
+
+    def test_player_cannot_create_attendance_session(self):
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('attendance'), {
+            'action': 'create_session',
+            'team_name': 'Varsity A',
+            'session_name': 'Blocked Session',
+            'session_date': '2026-04-11',
+            'notes': '',
+        })
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(AttendanceSession.objects.filter(session_name='Blocked Session').exists())
+
+    def test_coach_can_mark_attendance_statuses(self):
+        session = AttendanceSession.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            session_name='Evening Practice',
+            session_date=date(2026, 4, 11),
+            notes='',
+        )
+        AttendanceRecord.objects.create(session=session, player=self.player_one, status='Absent')
+        record_two = AttendanceRecord.objects.create(session=session, player=self.player_two, status='Absent')
+        record_one = session.records.get(player=self.player_one)
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('attendance'), {
+            'action': 'save_attendance',
+            'session_id': str(session.id),
+            f'attendance_{record_one.id}': 'Present',
+            f'attendance_{record_two.id}': 'Late',
+        })
+
+        self.assertRedirects(response, f"{reverse('attendance')}?session={session.id}")
+        record_one.refresh_from_db()
+        record_two.refresh_from_db()
+        self.assertEqual(record_one.status, 'Present')
+        self.assertEqual(record_two.status, 'Late')
+
+    def test_player_cannot_save_attendance_statuses(self):
+        session = AttendanceSession.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            session_name='Skills Session',
+            session_date=date(2026, 4, 11),
+            notes='',
+        )
+        record = AttendanceRecord.objects.create(session=session, player=self.player_one, status='Absent')
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('attendance'), {
+            'action': 'save_attendance',
+            'session_id': str(session.id),
+            f'attendance_{record.id}': 'Present',
+        })
+
+        self.assertEqual(response.status_code, 403)
+        record.refresh_from_db()
+        self.assertEqual(record.status, 'Absent')

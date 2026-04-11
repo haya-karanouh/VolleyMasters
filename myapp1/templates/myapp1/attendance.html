@@ -15,48 +15,154 @@
             <div class="stats-grid four-cols">
                 <div class="stat-box compact">
                     <span class="stat-label">Total Sessions</span>
-                    <h3>8</h3>
+                    <h3>{{ stats.total_sessions }}</h3>
                 </div>
                 <div class="stat-box compact">
                     <span class="stat-label">Avg Attendance</span>
-                    <h3>94%</h3>
+                    <h3>{{ stats.average_attendance }}%</h3>
                 </div>
                 <div class="stat-box compact">
                     <span class="stat-label">Late Arrivals</span>
-                    <h3>3</h3>
+                    <h3>{{ stats.late_total }}</h3>
                 </div>
                 <div class="stat-box compact">
                     <span class="stat-label">Excused Absences</span>
-                    <h3>2</h3>
+                    <h3>{{ stats.excused_total }}</h3>
                 </div>
             </div>
         </section>
 
+        <div class="two-column-layout">
+            {% if can_manage_attendance %}
+            <section class="content-card">
+                <h2 class="section-title">Create Session</h2>
+
+                <form method="post" class="auth-form attendance-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_session">
+
+                    {% if session_form.non_field_errors %}
+                    <div class="form-errors">
+                        {{ session_form.non_field_errors }}
+                    </div>
+                    {% endif %}
+
+                    <div class="form-group">
+                        <label for="{{ session_form.team_name.id_for_label }}">Team</label>
+                        {{ session_form.team_name }}
+                        {{ session_form.team_name.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ session_form.session_name.id_for_label }}">Session Name</label>
+                        {{ session_form.session_name }}
+                        {{ session_form.session_name.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ session_form.session_date.id_for_label }}">Session Date</label>
+                        {{ session_form.session_date }}
+                        {{ session_form.session_date.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ session_form.notes.id_for_label }}">Notes</label>
+                        {{ session_form.notes }}
+                        {{ session_form.notes.errors }}
+                    </div>
+
+                    <button type="submit" class="vm-btn-outline auth-btn">Create Session</button>
+                </form>
+            </section>
+            {% endif %}
+
+            <section class="content-card">
+                <h2 class="section-title">Recent Attendance</h2>
+                <div class="attendance-list">
+                    {% for session, attendance_rate in session_summaries %}
+                    <a href="{% url 'attendance' %}?session={{ session.id }}" class="attendance-item attendance-link-card">
+                        <div>
+                            <strong>{{ session.team_name }} - {{ session.session_name }}</strong>
+                            <p>{{ session.session_date }}</p>
+                        </div>
+                        <span class="small-pill active-pill">{{ attendance_rate }}%</span>
+                    </a>
+                    {% empty %}
+                    <div class="empty-state-card">
+                        <p>No attendance sessions created yet.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+
         <section class="section-block">
-            <h2 class="section-title">Recent Attendance</h2>
-            <div class="attendance-list">
-                <div class="attendance-item">
-                    <div>
-                        <strong>Varsity A - Morning Practice</strong>
-                        <p>April 8, 2026</p>
-                    </div>
-                    <span class="small-pill active-pill">96%</span>
-                </div>
-                <div class="attendance-item">
-                    <div>
-                        <strong>JV Team - Evening Practice</strong>
-                        <p>April 7, 2026</p>
-                    </div>
-                    <span class="small-pill active-pill">91%</span>
-                </div>
-                <div class="attendance-item">
-                    <div>
-                        <strong>U17-Club - Skills Session</strong>
-                        <p>April 6, 2026</p>
-                    </div>
-                    <span class="small-pill active-pill">95%</span>
-                </div>
+            <div class="section-title-row">
+                <h2 class="section-title">Mark Attendance</h2>
+                {% if selected_session %}
+                <span class="small-pill active-pill">{{ selected_session.team_name }}</span>
+                {% endif %}
             </div>
+
+            <section class="content-card">
+                {% if selected_session %}
+                <p class="players-page-subtitle attendance-session-meta">
+                    {{ selected_session.session_name }} on {{ selected_session.session_date }}
+                    {% if selected_session.notes %}| {{ selected_session.notes }}{% endif %}
+                </p>
+
+                <form method="post" class="attendance-mark-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_attendance">
+                    <input type="hidden" name="session_id" value="{{ selected_session.id }}">
+
+                    <div class="admin-table-wrap">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>Player</th>
+                                    <th>Position</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for record in selected_records %}
+                                <tr>
+                                    <td>{{ record.player.name }}</td>
+                                    <td>{{ record.player.position }}</td>
+                                    <td>
+                                        {% if can_manage_attendance %}
+                                        <select name="attendance_{{ record.id }}" class="role-select">
+                                            {% for value, label in attendance_status_choices %}
+                                            <option value="{{ value }}"{% if record.status == value %} selected{% endif %}>{{ label }}</option>
+                                            {% endfor %}
+                                        </select>
+                                        {% else %}
+                                        {{ record.status }}
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="3">No active players found for this team.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {% if can_manage_attendance %}
+                    <div class="players-add-wrap">
+                        <button type="submit" class="vm-btn-outline">Save Attendance</button>
+                    </div>
+                    {% endif %}
+                </form>
+                {% else %}
+                <div class="empty-state-card">
+                    <p>Select or create a session to mark attendance.</p>
+                </div>
+                {% endif %}
+            </section>
         </section>
     </main>
 

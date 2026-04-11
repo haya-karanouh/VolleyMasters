@@ -1081,6 +1081,24 @@ a {
     color: white;
 }
 
+.attendance-link-card {
+    text-decoration: none;
+}
+
+.attendance-link-card:hover {
+    border-color: #F2D500;
+    transform: translateY(-1px);
+}
+
+.attendance-form,
+.attendance-mark-form {
+    margin-top: 18px;
+}
+
+.attendance-session-meta {
+    margin-bottom: 18px;
+}
+
 .session-item p,
 .lineup-card p {
     margin: 4px 0 0 0;
