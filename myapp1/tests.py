@@ -57,6 +57,16 @@ class LoginTests(TestCase):
 
         self.assertContains(response, EmailAuthenticationForm.INACTIVE_ACCOUNT_ERROR)
 
+    def test_inactive_user_with_existing_session_is_logged_out_from_protected_page(self):
+        user = User.objects.get(username='user')
+        self.client.login(username='user', password='SecurePass123')
+        user.is_active = False
+        user.save(update_fields=['is_active'])
+
+        response = self.client.get(reverse('dashboard'))
+
+        self.assertRedirects(response, f"{reverse('login')}?next={reverse('dashboard')}")
+
 
 class PracticeBookingConflictTests(TestCase):
     def setUp(self):
@@ -197,6 +207,29 @@ class GameEditingTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
+    def test_non_owner_coach_does_not_see_manage_buttons(self):
+        self.client.login(username='othercoach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('dashboard'))
+
+        self.assertNotContains(response, reverse('edit_game', args=[self.game.id]))
+        self.assertNotContains(response, reverse('cancel_game', args=[self.game.id]))
+        self.assertNotContains(response, reverse('delete_game', args=[self.game.id]))
+
+    def test_admin_can_manage_any_game(self):
+        admin = User.objects.create_user(
+            username='admin@example.com',
+            email='admin@example.com',
+            password='SecurePass123',
+            is_staff=True,
+        )
+        UserProfile.objects.create(user=admin, role='Admin')
+        self.client.login(username='admin@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('dashboard'))
+
+        self.assertContains(response, reverse('edit_game', args=[self.game.id]))
+
 
 class AnnouncementCreationTests(TestCase):
     def setUp(self):
@@ -218,7 +251,30 @@ class AnnouncementCreationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
 
+    def test_player_cannot_create_announcement(self):
+        UserProfile.objects.create(user=self.coach, role='Player')
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('announcements'), {
+            'title': 'Player Update',
+            'category': 'General',
+            'team_name': 'Varsity A',
+            'message': 'This should be blocked.',
+        })
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Announcement.objects.filter(title='Player Update').exists())
+
+    def test_player_does_not_see_create_announcement_form(self):
+        UserProfile.objects.create(user=self.coach, role='Player')
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('announcements'))
+
+        self.assertNotContains(response, 'Share Announcement')
+
     def test_logged_in_coach_can_create_announcement(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
         self.client.login(username='coach@example.com', password='SecurePass123')
 
         response = self.client.post(reverse('announcements'), {
@@ -234,6 +290,7 @@ class AnnouncementCreationTests(TestCase):
         self.assertEqual(announcement.message, 'Practice starts at 6 PM on Court 1.')
 
     def test_announcement_requires_message(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
         self.client.login(username='coach@example.com', password='SecurePass123')
 
         response = self.client.post(reverse('announcements'), {
@@ -247,6 +304,7 @@ class AnnouncementCreationTests(TestCase):
         self.assertFalse(Announcement.objects.filter(title='Missing Message').exists())
 
     def test_edit_announcement_page_requires_login(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
         announcement = Announcement.objects.create(
             author=self.coach,
             title='Practice Update',
@@ -261,6 +319,7 @@ class AnnouncementCreationTests(TestCase):
         self.assertIn(reverse('login'), response['Location'])
 
     def test_logged_in_coach_can_edit_own_announcement(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
         announcement = Announcement.objects.create(
             author=self.coach,
             title='Practice Update',
@@ -283,6 +342,8 @@ class AnnouncementCreationTests(TestCase):
         self.assertEqual(announcement.message, 'Practice now starts at 7 PM on Court 2.')
 
     def test_coach_cannot_edit_another_coachs_announcement(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
+        UserProfile.objects.create(user=self.other_coach, role='Coach')
         announcement = Announcement.objects.create(
             author=self.coach,
             title='Private Team Update',
@@ -305,6 +366,7 @@ class AnnouncementCreationTests(TestCase):
         self.assertEqual(announcement.message, 'Original message.')
 
     def test_logged_in_coach_can_archive_own_announcement(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
         announcement = Announcement.objects.create(
             author=self.coach,
             title='Outdated Update',
@@ -321,6 +383,7 @@ class AnnouncementCreationTests(TestCase):
         self.assertTrue(announcement.is_archived)
 
     def test_archived_announcements_are_hidden_from_list(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
         Announcement.objects.create(
             author=self.coach,
             title='Visible Update',
@@ -344,6 +407,7 @@ class AnnouncementCreationTests(TestCase):
         self.assertNotContains(response, 'Archived Update')
 
     def test_get_archive_url_does_not_archive_announcement(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
         announcement = Announcement.objects.create(
             author=self.coach,
             title='Keep Visible',
@@ -360,6 +424,8 @@ class AnnouncementCreationTests(TestCase):
         self.assertFalse(announcement.is_archived)
 
     def test_coach_cannot_archive_another_coachs_announcement(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
+        UserProfile.objects.create(user=self.other_coach, role='Coach')
         announcement = Announcement.objects.create(
             author=self.coach,
             title='Other Coach Update',
@@ -437,3 +503,62 @@ class AdminUserDeactivationTests(TestCase):
         self.assertRedirects(response, reverse('admin_panel'))
         self.admin.refresh_from_db()
         self.assertTrue(self.admin.is_active)
+
+
+class DashboardAndBookingAccessTests(TestCase):
+    def setUp(self):
+        self.player = User.objects.create_user(
+            username='player@example.com',
+            email='player@example.com',
+            password='SecurePass123',
+        )
+        self.coach = User.objects.create_user(
+            username='coach@example.com',
+            email='coach@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=self.player, role='Player')
+        UserProfile.objects.create(user=self.coach, role='Coach')
+
+    def test_dashboard_requires_login(self):
+        response = self.client.get(reverse('dashboard'))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('login'), response['Location'])
+
+    def test_player_cannot_create_booking(self):
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('booking'), {
+            'team_name': 'Varsity A',
+            'court': 'Court 1',
+            'date': '2026-04-15',
+            'start_time': '17:00',
+            'end_time': '19:00',
+            'purpose': 'Serve receive',
+        })
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(PracticeBooking.objects.count(), 0)
+
+    def test_player_does_not_see_create_booking_form(self):
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('booking'))
+
+        self.assertNotContains(response, 'Create Booking')
+
+    def test_coach_can_create_booking(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('booking'), {
+            'team_name': 'Varsity A',
+            'court': 'Court 1',
+            'date': '2026-04-15',
+            'start_time': '17:00',
+            'end_time': '19:00',
+            'purpose': 'Serve receive',
+        })
+
+        self.assertRedirects(response, reverse('booking'))
+        self.assertEqual(PracticeBooking.objects.count(), 1)

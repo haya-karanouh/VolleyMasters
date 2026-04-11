@@ -11,6 +11,7 @@
         <p class="players-page-subtitle">Create a court booking for your team practice session</p>
 
         <div class="two-column-layout">
+            {% if can_create_booking %}
             <section class="content-card">
                 <h2 class="section-title">Create Booking</h2>
 
@@ -64,6 +65,7 @@
                     <button type="submit" class="vm-btn-outline auth-btn">Reserve Practice Time</button>
                 </form>
             </section>
+            {% endif %}
 
             <section class="content-card">
                 <h2 class="section-title">Upcoming Bookings</h2>

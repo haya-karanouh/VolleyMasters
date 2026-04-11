@@ -47,6 +47,10 @@ def user_is_coach(user):
     return profile.role == 'Coach'
 
 
+def user_can_manage_game(user, game):
+    return user_is_admin(user) or (user.is_authenticated and game.coach_id == user.id)
+
+
 def build_game_lineup(game):
     GameLineup.objects.filter(game=game).delete()
 
@@ -285,9 +289,13 @@ def attendance_view(request):
 
 
 def booking_view(request):
+    can_create_booking = request.user.is_authenticated and user_is_coach(request.user)
+
     if request.method == 'POST':
         if not request.user.is_authenticated:
             return redirect('login')
+        if not user_is_coach(request.user):
+            raise PermissionDenied
 
         form = PracticeBookingForm(request.POST)
         if form.is_valid():
@@ -302,13 +310,18 @@ def booking_view(request):
     return render(request, 'myapp1/booking.html', {
         'form': form,
         'bookings': bookings,
+        'can_create_booking': can_create_booking,
     })
 
 
 def announcements_view(request):
+    can_create_announcement = request.user.is_authenticated and user_is_coach(request.user)
+
     if request.method == 'POST':
         if not request.user.is_authenticated:
             return redirect('login')
+        if not user_is_coach(request.user):
+            raise PermissionDenied
 
         form = AnnouncementForm(request.POST)
         if form.is_valid():
@@ -323,6 +336,7 @@ def announcements_view(request):
     return render(request, 'myapp1/announcements.html', {
         'form': form,
         'announcements': announcements,
+        'can_create_announcement': can_create_announcement,
     })
 
 
@@ -364,14 +378,15 @@ def archive_announcement_view(request, announcement_id):
     return redirect('announcements')
 
 
+@login_required
 def dashboard_view(request):
     games = Game.objects.select_related('coach').prefetch_related('lineup_entries__player')
     game_form = GameForm() if request.user.is_authenticated and user_is_coach(request.user) else None
+    manageable_game_ids = {
+        game.id for game in games if user_can_manage_game(request.user, game)
+    }
 
     if request.method == 'POST':
-        if not request.user.is_authenticated:
-            return redirect('login')
-
         if not user_is_coach(request.user):
             raise PermissionDenied
 
@@ -390,6 +405,7 @@ def dashboard_view(request):
         'games': games,
         'game_form': game_form,
         'can_manage_games': request.user.is_authenticated and user_is_coach(request.user),
+        'manageable_game_ids': manageable_game_ids,
     })
 
 

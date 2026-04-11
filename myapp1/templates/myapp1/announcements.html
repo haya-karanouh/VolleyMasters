@@ -11,6 +11,7 @@
         <p class="players-page-subtitle">Create updates, schedule changes, and reminders for your team.</p>
 
         <div class="two-column-layout">
+            {% if can_create_announcement %}
             <section class="content-card">
                 <h2 class="section-title">Create Announcement</h2>
 
@@ -50,6 +51,7 @@
                     <button type="submit" class="vm-btn-outline auth-btn">Share Announcement</button>
                 </form>
             </section>
+            {% endif %}
 
             <section class="content-card">
                 <h2 class="section-title">Shared Updates</h2>

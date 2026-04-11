@@ -200,7 +200,7 @@
                             <div class="announcement-actions">
                                 <a href="{% url 'game_lineup' game.id %}" class="small-outline-btn">View Lineup</a>
 
-                                {% if can_manage_games %}
+                                {% if game.id in manageable_game_ids %}
                                     <a href="{% url 'edit_game' game.id %}" class="small-outline-btn">Edit</a>
                                     {% if game.status != 'Cancelled' %}
                                     <form method="post" action="{% url 'cancel_game' game.id %}">
