@@ -99,6 +99,15 @@ def get_manageable_game(request, game_id):
         queryset = queryset.filter(coach=request.user)
     return get_object_or_404(queryset, id=game_id)
 
+def user_can_manage_booking(user, booking):
+    return user_is_admin(user) or (user.is_authenticated and booking.coach_id == user.id)
+
+
+def get_manageable_booking(request, booking_id):
+    queryset = PracticeBooking.objects.all()
+    if not user_is_admin(request.user):
+        queryset = queryset.filter(coach=request.user)
+    return get_object_or_404(queryset, id=booking_id)
 
 def render_admin_panel(request, team_form=None, court_form=None):
     users = User.objects.order_by('username')
@@ -107,7 +116,8 @@ def render_admin_panel(request, team_form=None, court_form=None):
 
     context = {
         'users': users,
-        'teams': Team.objects.all(),
+        'teams': Team.objects.filter(is_archived=False).order_by('name'),
+        'archived_teams': Team.objects.filter(is_archived=True).order_by('name'),
         'courts': Court.objects.all(),
         'team_form': team_form or TeamForm(prefix='team'),
         'court_form': court_form or CourtForm(prefix='court'),
@@ -398,12 +408,12 @@ def attendance_view(request):
     })
 
 
+@login_required
 def booking_view(request):
-    can_create_booking = request.user.is_authenticated and user_is_coach(request.user)
+    can_create_booking = user_is_coach(request.user)
+    manageable_booking_ids = set()
 
     if request.method == 'POST':
-        if not request.user.is_authenticated:
-            return redirect('login')
         if not user_is_coach(request.user):
             raise PermissionDenied
 
@@ -416,13 +426,55 @@ def booking_view(request):
     else:
         form = PracticeBookingForm()
 
-    bookings = PracticeBooking.objects.select_related('coach')
+    bookings = PracticeBooking.objects.select_related('coach').order_by('date', 'start_time')
+    manageable_booking_ids = {
+        booking.id for booking in bookings if user_can_manage_booking(request.user, booking)
+    }
+
     return render(request, 'myapp1/booking.html', {
         'form': form,
         'bookings': bookings,
         'can_create_booking': can_create_booking,
+        'manageable_booking_ids': manageable_booking_ids,
     })
 
+@login_required
+def edit_booking_view(request, booking_id):
+    if not user_is_coach(request.user):
+        raise PermissionDenied
+
+    booking = get_manageable_booking(request, booking_id)
+
+    if request.method == 'POST':
+        form = PracticeBookingForm(request.POST, instance=booking)
+        if form.is_valid():
+            updated_booking = form.save(commit=False)
+            updated_booking.coach = booking.coach
+            updated_booking.save()
+            return redirect('booking')
+    else:
+        form = PracticeBookingForm(instance=booking)
+
+    return render(request, 'myapp1/booking_form.html', {
+        'form': form,
+        'booking': booking,
+        'title': 'Edit Booking',
+        'submit_label': 'Save Booking Changes',
+    })
+
+
+@login_required
+def archive_team_view(request, team_id):
+    if not user_is_admin(request.user):
+        raise PermissionDenied
+
+    team = get_object_or_404(Team, id=team_id, is_archived=False)
+
+    if request.method == 'POST':
+        team.is_archived = True
+        team.save(update_fields=['is_archived'])
+
+    return redirect('admin_panel')
 
 def announcements_view(request):
     can_create_announcement = request.user.is_authenticated and user_is_coach(request.user)

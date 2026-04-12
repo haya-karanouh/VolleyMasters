@@ -13,12 +13,15 @@ urlpatterns = [
     path('admin-panel/users/<int:user_id>/role/', views.update_user_role_view, name='update_user_role'),
     path('admin-panel/users/<int:user_id>/deactivate/', views.deactivate_user_view, name='deactivate_user'),
     path('admin-panel/courts/<int:court_id>/availability/', views.update_court_availability_view, name='update_court_availability'),
+    path('admin-panel/teams/<int:team_id>/archive/', views.archive_team_view, name='archive_team'),
 
     path('attendance/', views.attendance_view, name='attendance'),
     path('booking/', views.booking_view, name='booking'),
+    path('booking/<int:booking_id>/edit/', views.edit_booking_view, name='edit_booking'),
     path('announcements/', views.announcements_view, name='announcements'),
     path('announcements/<int:announcement_id>/edit/', views.edit_announcement_view, name='edit_announcement'),
     path('announcements/<int:announcement_id>/archive/', views.archive_announcement_view, name='archive_announcement'),
+
     path('dashboard/', views.dashboard_view, name='dashboard'),
     path('games/<int:game_id>/edit/', views.edit_game_view, name='edit_game'),
     path('games/<int:game_id>/cancel/', views.cancel_game_view, name='cancel_game'),

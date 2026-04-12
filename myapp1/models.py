@@ -47,7 +47,8 @@ class UserProfile(models.Model):
 class Team(models.Model):
     name = models.CharField(max_length=50, unique=True)
     description = models.TextField(blank=True)
-
+    is_archived = models.BooleanField(default=False)
+                                      
     class Meta:
         ordering = ['name']
 

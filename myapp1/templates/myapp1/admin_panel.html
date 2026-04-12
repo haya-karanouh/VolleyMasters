@@ -111,13 +111,33 @@
                             <strong>{{ team.name }}</strong>
                             <p>{{ team.description|default:"No description yet." }}</p>
                         </div>
+
+                        <form method="post" action="{% url 'archive_team' team.id %}" class="inline-action-form">
+                            {% csrf_token %}
+                            <button type="submit" class="small-outline-btn deactivate-btn">Archive</button>
+                        </form>
                     </div>
                     {% empty %}
                     <div class="empty-state-card">
-                        <p>No teams created yet.</p>
+                        <p>No active teams created yet.</p>
                     </div>
                     {% endfor %}
                 </div>
+
+                {% if archived_teams %}
+                <div class="session-list" style="margin-top: 24px;">
+                    <h3 class="section-title" style="font-size: 1.2rem;">Archived Teams</h3>
+                    {% for team in archived_teams %}
+                    <div class="session-item booking-item">
+                        <div>
+                            <strong>{{ team.name }}</strong>
+                            <p>{{ team.description|default:"No description yet." }}</p>
+                        </div>
+                        <span class="admin-note">Archived</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </section>
 
             <section class="content-card">
