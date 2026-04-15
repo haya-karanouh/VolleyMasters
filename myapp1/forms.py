@@ -265,31 +265,31 @@ class PracticeBookingForm(forms.ModelForm):
         self.fields['team_name'].choices = get_team_choices()
         self.fields['court'].choices = get_court_choices(available_only=True)
 
-def clean(self):
-    cleaned_data = super().clean()
-    date = cleaned_data.get('date')
-    court = cleaned_data.get('court')
-    start_time = cleaned_data.get('start_time')
-    end_time = cleaned_data.get('end_time')
+    def clean(self):
+        cleaned_data = super().clean()
+        date = cleaned_data.get('date')
+        court = cleaned_data.get('court')
+        start_time = cleaned_data.get('start_time')
+        end_time = cleaned_data.get('end_time')
 
-    if start_time and end_time and start_time >= end_time:
-        raise forms.ValidationError('End time must be after start time.')
+        if start_time and end_time and start_time >= end_time:
+            raise forms.ValidationError('End time must be after start time.')
 
-    if date and court and start_time and end_time:
-        overlapping_bookings = PracticeBooking.objects.filter(
-            date=date,
-            court=court,
-            start_time__lt=end_time,
-            end_time__gt=start_time,
-        )
+        if date and court and start_time and end_time:
+            overlapping_bookings = PracticeBooking.objects.filter(
+                date=date,
+                court=court,
+                start_time__lt=end_time,
+                end_time__gt=start_time,
+            )
 
-        if self.instance and self.instance.pk:
-            overlapping_bookings = overlapping_bookings.exclude(pk=self.instance.pk)
+            if self.instance and self.instance.pk:
+                overlapping_bookings = overlapping_bookings.exclude(pk=self.instance.pk)
 
-        if overlapping_bookings.exists():
-            raise forms.ValidationError(self.CONFLICT_ERROR)
+            if overlapping_bookings.exists():
+                raise forms.ValidationError(self.CONFLICT_ERROR)
 
-    return cleaned_data
+        return cleaned_data
 
 
 class AnnouncementForm(forms.ModelForm):

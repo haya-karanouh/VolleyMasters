@@ -1,10 +1,12 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from .models import (
     Announcement,
@@ -126,6 +128,17 @@ def render_admin_panel(request, team_form=None, court_form=None):
     return render(request, 'myapp1/admin_panel.html', context)
 
 
+def get_safe_redirect(request, fallback_name='dashboard'):
+    redirect_to = request.POST.get('next') or request.GET.get('next')
+    if redirect_to and url_has_allowed_host_and_scheme(
+        redirect_to,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect_to
+    return reverse(fallback_name)
+
+
 def player_list(request):
     return redirect('players_roster')
 
@@ -172,23 +185,27 @@ def home_view(request):
 
 def login_view(request):
     if request.user.is_authenticated:
-        return redirect('home')
+        return redirect('dashboard')
 
     if request.method == 'POST':
         form = EmailAuthenticationForm(request, data=request.POST)
         if form.is_valid():
             login(request, form.get_user())
             ensure_profile(request.user)
-            return redirect('home')
+            messages.success(request, f"Welcome back, {request.user.get_full_name() or request.user.username}.")
+            return redirect(get_safe_redirect(request))
     else:
         form = EmailAuthenticationForm()
 
-    return render(request, 'myapp1/login.html', {'form': form})
+    return render(request, 'myapp1/login.html', {
+        'form': form,
+        'next': request.GET.get('next', ''),
+    })
 
 
 def signup_view(request):
     if request.user.is_authenticated:
-        return redirect('home')
+        return redirect('dashboard')
 
     if request.method == 'POST':
         form = SignUpForm(request.POST)
@@ -196,7 +213,8 @@ def signup_view(request):
             user = form.save()
             UserProfile.objects.get_or_create(user=user, defaults={'role': 'Player'})
             login(request, user)
-            return redirect('home')
+            messages.success(request, 'Your account is ready. Welcome to VolleyMasters.')
+            return redirect('dashboard')
     else:
         form = SignUpForm()
 
@@ -205,6 +223,7 @@ def signup_view(request):
 
 def logout_view(request):
     logout(request)
+    messages.info(request, 'You have been logged out.')
     return redirect('home')
 
 
@@ -219,12 +238,14 @@ def edit_profile_view(request):
         if user_form.is_valid() and profile_form.is_valid():
             user_form.save()
             profile_form.save()
+            messages.success(request, 'Your profile has been updated.')
             return redirect('edit_profile')
     else:
         user_form = UserUpdateForm(instance=request.user)
         profile_form = ProfileUpdateForm(instance=profile)
 
     return render(request, 'myapp1/edit_profile.html', {
+        'profile': profile,
         'user_form': user_form,
         'profile_form': profile_form,
     })
@@ -249,6 +270,7 @@ def admin_panel_view(request):
 
             if team_form.is_valid():
                 team_form.save()
+                messages.success(request, 'Team created successfully.')
                 return redirect('admin_panel')
 
             return render_admin_panel(request, team_form=team_form, court_form=court_form)
@@ -259,6 +281,7 @@ def admin_panel_view(request):
 
             if court_form.is_valid():
                 court_form.save()
+                messages.success(request, 'Court created successfully.')
                 return redirect('admin_panel')
 
             return render_admin_panel(request, team_form=team_form, court_form=court_form)
@@ -285,6 +308,7 @@ def update_user_role_view(request, user_id):
             if not user_account.is_superuser:
                 user_account.is_staff = role == 'Admin'
                 user_account.save(update_fields=['is_staff'])
+            messages.success(request, f'Updated role for {user_account.get_full_name() or user_account.username}.')
 
     return redirect('admin_panel')
 
@@ -299,6 +323,7 @@ def deactivate_user_view(request, user_id):
     if request.method == 'POST' and user != request.user:
         user.is_active = False
         user.save(update_fields=['is_active'])
+        messages.success(request, f'{user.get_full_name() or user.username} has been deactivated.')
 
     return redirect('admin_panel')
 
@@ -314,6 +339,8 @@ def update_court_availability_view(request, court_id):
         requested_value = request.POST.get('is_available', 'false')
         court.is_available = requested_value == 'true'
         court.save(update_fields=['is_available'])
+        state = 'available' if court.is_available else 'unavailable'
+        messages.success(request, f'{court.name} is now marked {state}.')
 
     return redirect('admin_panel')
 
@@ -348,6 +375,7 @@ def attendance_view(request):
                     session.coach = request.user
                     session.save()
                     build_attendance_records(session)
+                messages.success(request, 'Attendance session created.')
                 return redirect(f"{reverse('attendance')}?session={session.id}")
         elif action == 'save_attendance':
             session = get_object_or_404(
@@ -364,6 +392,7 @@ def attendance_view(request):
                     if submitted_status in valid_statuses:
                         record.status = submitted_status
                         record.save(update_fields=['status'])
+            messages.success(request, 'Attendance updated.')
             return redirect(f"{reverse('attendance')}?session={session.id}")
 
     weekly_sessions = AttendanceSession.objects.prefetch_related('records').all()[:8]
@@ -390,9 +419,13 @@ def attendance_view(request):
         session_summaries.append((session, attendance_rate))
 
     selected_records = selected_session.records.select_related('player') if selected_session else []
+    can_manage_selected_session = bool(
+        selected_session and user_can_manage_attendance_session(request.user, selected_session)
+    )
 
     return render(request, 'myapp1/attendance.html', {
         'can_manage_attendance': can_manage_attendance,
+        'can_manage_selected_session': can_manage_selected_session,
         'session_form': session_form,
         'sessions': sessions,
         'session_summaries': session_summaries,
@@ -422,6 +455,7 @@ def booking_view(request):
             booking = form.save(commit=False)
             booking.coach = request.user
             booking.save()
+            messages.success(request, 'Practice booking created successfully.')
             return redirect('booking')
     else:
         form = PracticeBookingForm()
@@ -451,6 +485,7 @@ def edit_booking_view(request, booking_id):
             updated_booking = form.save(commit=False)
             updated_booking.coach = booking.coach
             updated_booking.save()
+            messages.success(request, 'Booking updated successfully.')
             return redirect('booking')
     else:
         form = PracticeBookingForm(instance=booking)
@@ -473,6 +508,7 @@ def archive_team_view(request, team_id):
     if request.method == 'POST':
         team.is_archived = True
         team.save(update_fields=['is_archived'])
+        messages.success(request, f'{team.name} has been archived.')
 
     return redirect('admin_panel')
 
@@ -490,6 +526,7 @@ def announcements_view(request):
             announcement = form.save(commit=False)
             announcement.author = request.user
             announcement.save()
+            messages.success(request, 'Announcement shared successfully.')
             return redirect('announcements')
     else:
         form = AnnouncementForm()
@@ -514,6 +551,7 @@ def edit_announcement_view(request, announcement_id):
         form = AnnouncementForm(request.POST, instance=announcement)
         if form.is_valid():
             form.save()
+            messages.success(request, 'Announcement updated successfully.')
             return redirect('announcements')
     else:
         form = AnnouncementForm(instance=announcement)
@@ -536,12 +574,14 @@ def archive_announcement_view(request, announcement_id):
     if request.method == 'POST':
         announcement.is_archived = True
         announcement.save(update_fields=['is_archived'])
+        messages.success(request, 'Announcement archived.')
 
     return redirect('announcements')
 
 
 @login_required
 def dashboard_view(request):
+    profile = ensure_profile(request.user)
     games = Game.objects.select_related('coach').prefetch_related('lineup_entries__player')
     game_form = GameForm() if request.user.is_authenticated and user_is_coach(request.user) else None
     manageable_game_ids = {
@@ -561,11 +601,13 @@ def dashboard_view(request):
                     game.coach = request.user
                     game.save()
                     build_game_lineup(game)
+                messages.success(request, 'Game created successfully.')
                 return redirect('dashboard')
 
     return render(request, 'myapp1/dashboard.html', {
         'games': games,
         'game_form': game_form,
+        'profile': profile,
         'can_manage_games': request.user.is_authenticated and user_is_coach(request.user),
         'manageable_game_ids': manageable_game_ids,
     })
@@ -581,6 +623,7 @@ def cancel_game_view(request, game_id):
     if request.method == 'POST':
         game.status = 'Cancelled'
         game.save(update_fields=['status'])
+        messages.success(request, 'Game cancelled successfully.')
 
     return redirect('dashboard')
 
@@ -594,6 +637,7 @@ def delete_game_view(request, game_id):
 
     if request.method == 'POST':
         game.delete()
+        messages.success(request, 'Game deleted successfully.')
 
     return redirect('dashboard')
 
@@ -611,6 +655,7 @@ def edit_game_view(request, game_id):
             with transaction.atomic():
                 updated_game = form.save()
                 build_game_lineup(updated_game)
+            messages.success(request, 'Game details updated successfully.')
             return redirect('dashboard')
     else:
         form = GameForm(instance=game)

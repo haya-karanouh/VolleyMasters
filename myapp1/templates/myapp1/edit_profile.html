@@ -13,6 +13,9 @@
         <div class="auth-form-panel">
             <h1 class="auth-title left-title">Edit Profile</h1>
             <p class="auth-subtitle left-subtitle">Keep your information up to date.</p>
+            <div class="profile-role-banner">
+                <span class="small-pill active-pill">Current Role: {{ profile.role }}</span>
+            </div>
 
             <form method="post" enctype="multipart/form-data" class="auth-form player-form-custom">
                 {% csrf_token %}

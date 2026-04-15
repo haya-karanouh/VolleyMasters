@@ -16,6 +16,10 @@
 
             <form method="post" class="auth-form">
                 {% csrf_token %}
+                {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+                {% endif %}
+
                 {% if form.non_field_errors %}
                 <div class="form-errors">
                     {{ form.non_field_errors }}
@@ -35,13 +39,13 @@
                 </div>
 
                 <div class="forgot-row">
-                    <span class="auth-link yellow-link">Forgot Password?</span>
+                    <a href="{% url 'password_reset' %}" class="auth-link yellow-link">Forgot Password?</a>
                 </div>
 
                 <button type="submit" class="vm-btn-outline auth-btn">Login</button>
 
                 <p class="auth-bottom-text">
-                    Don’t have an account?
+                    Don't have an account?
                     <a href="{% url 'signup' %}" class="yellow-link">Sign up</a>
                 </p>
             </form>

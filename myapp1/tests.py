@@ -1,6 +1,7 @@
 from datetime import date, time
 
 from django.contrib.auth.models import User
+from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 
@@ -23,7 +24,7 @@ class LoginTests(TestCase):
             'password': 'SecurePass123',
         })
 
-        self.assertRedirects(response, reverse('home'))
+        self.assertRedirects(response, reverse('dashboard'))
 
     def test_user_can_login_with_email(self):
         response = self.client.post(reverse('login'), {
@@ -31,7 +32,19 @@ class LoginTests(TestCase):
             'password': 'SecurePass123',
         })
 
-        self.assertRedirects(response, reverse('home'))
+        self.assertRedirects(response, reverse('dashboard'))
+
+    def test_login_respects_next_parameter(self):
+        response = self.client.post(
+            reverse('login') + f"?next={reverse('booking')}",
+            {
+                'username': 'user',
+                'password': 'SecurePass123',
+                'next': reverse('booking'),
+            },
+        )
+
+        self.assertRedirects(response, reverse('booking'))
 
     def test_inactive_user_gets_clear_deactivation_message_with_username(self):
         user = User.objects.get(username='user')
@@ -564,6 +577,29 @@ class DashboardAndBookingAccessTests(TestCase):
         self.assertEqual(PracticeBooking.objects.count(), 1)
 
 
+class PasswordResetFlowTests(TestCase):
+    def setUp(self):
+        User.objects.create_user(
+            username='coach@example.com',
+            email='coach@example.com',
+            password='SecurePass123',
+        )
+
+    def test_login_page_links_to_password_reset(self):
+        response = self.client.get(reverse('login'))
+
+        self.assertContains(response, reverse('password_reset'))
+
+    def test_password_reset_request_sends_email(self):
+        response = self.client.post(reverse('password_reset'), {
+            'email': 'coach@example.com',
+        })
+
+        self.assertRedirects(response, reverse('password_reset_done'))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('reset', mail.outbox[0].body.lower())
+
+
 class AttendanceTrackingTests(TestCase):
     def setUp(self):
         self.coach = User.objects.create_user(
@@ -681,3 +717,25 @@ class AttendanceTrackingTests(TestCase):
         self.assertEqual(response.status_code, 403)
         record.refresh_from_db()
         self.assertEqual(record.status, 'Absent')
+
+    def test_other_coach_cannot_see_save_controls_for_foreign_session(self):
+        other_coach = User.objects.create_user(
+            username='othercoach@example.com',
+            email='othercoach@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=other_coach, role='Coach')
+        session = AttendanceSession.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            session_name='Private Session',
+            session_date=date(2026, 4, 11),
+            notes='',
+        )
+        AttendanceRecord.objects.create(session=session, player=self.player_one, status='Absent')
+        self.client.login(username='othercoach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('attendance') + f'?session={session.id}')
+
+        self.assertNotContains(response, 'Save Attendance')
+        self.assertNotContains(response, f'attendance_{session.records.first().id}')

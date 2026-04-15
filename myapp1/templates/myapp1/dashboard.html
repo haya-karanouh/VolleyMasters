@@ -10,6 +10,11 @@
         <h1 class="players-page-title">Track What Matters</h1>
         <p class="players-page-subtitle">Real-time performance analytics for coaches and players</p>
 
+        <div class="section-actions-inline role-summary-row">
+            <span class="small-pill active-pill">Role: {{ profile.role }}</span>
+            <span class="small-pill">Signed in as {{ request.user.get_full_name|default:request.user.username }}</span>
+        </div>
+
         <div class="dashboard-filters">
             <select class="role-select">
                 <option selected>Varsity Team</option>

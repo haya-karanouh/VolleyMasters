@@ -131,7 +131,7 @@
                                     <td>{{ record.player.name }}</td>
                                     <td>{{ record.player.position }}</td>
                                     <td>
-                                        {% if can_manage_attendance %}
+                                        {% if can_manage_selected_session %}
                                         <select name="attendance_{{ record.id }}" class="role-select">
                                             {% for value, label in attendance_status_choices %}
                                             <option value="{{ value }}"{% if record.status == value %} selected{% endif %}>{{ label }}</option>
@@ -151,7 +151,7 @@
                         </table>
                     </div>
 
-                    {% if can_manage_attendance %}
+                    {% if can_manage_selected_session %}
                     <div class="players-add-wrap">
                         <button type="submit" class="vm-btn-outline">Save Attendance</button>
                     </div>
