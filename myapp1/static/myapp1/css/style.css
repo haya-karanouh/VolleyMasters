@@ -1457,3 +1457,68 @@ a {
 .profile-role-banner {
     margin-bottom: 22px;
 }
+.profile-summary-card {
+    margin: 24px 0;
+}
+
+.profile-summary-wrap {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.profile-summary-avatar {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid #F2D500;
+    flex-shrink: 0;
+}
+
+.profile-summary-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #1c468c;
+    color: #F2D500;
+    font-size: 32px;
+    font-weight: 700;
+}
+
+.profile-summary-text {
+    flex: 1;
+    min-width: 220px;
+}
+
+.mini-profile-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid #F2D500;
+    border-radius: 999px;
+    padding: 8px 12px;
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.mini-profile-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #F2D500;
+    flex-shrink: 0;
+}
+
+.mini-profile-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #1c468c;
+    color: #F2D500;
+    font-size: 14px;
+    font-weight: 700;
+}

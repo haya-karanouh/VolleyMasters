@@ -22,6 +22,15 @@ class VoleyPlayer(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Active')
     salary = models.DecimalField(max_digits=10, decimal_places=2)
     contactPerson = models.CharField(max_length=100)
+    total_aces = models.PositiveIntegerField(default=0)
+    total_blocks = models.PositiveIntegerField(default=0)
+    serve_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    win_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+
+    total_kills = models.PositiveIntegerField(default=0)
+    total_receptions = models.PositiveIntegerField(default=0)
+    total_digs = models.PositiveIntegerField(default=0)
+    service_aces = models.PositiveIntegerField(default=0)
 
     def __str__(self):
         return self.name
@@ -30,6 +39,7 @@ class VoleyPlayer(models.Model):
 class UserProfile(models.Model):
     ROLE_CHOICES = [
         ('Player', 'Player'),
+        ('Parent', 'Parent'),
         ('Coach', 'Coach'),
         ('Admin', 'Admin'),
     ]
@@ -38,10 +48,25 @@ class UserProfile(models.Model):
     phone_number = models.CharField(max_length=20, blank=True)
     bio = models.TextField(blank=True)
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='Player')
+    team_name = models.CharField(
+        max_length=50,
+        choices=VoleyPlayer.TEAM_CHOICES,
+        blank=True,
+        default=''
+    )
     profile_picture = models.ImageField(upload_to='profile_pictures/', blank=True, null=True)
+
+    linked_player = models.ForeignKey(
+        VoleyPlayer,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='linked_users'
+    )
 
     def __str__(self):
         return f"{self.user.username} - {self.role}"
+    
 
 
 class Team(models.Model):

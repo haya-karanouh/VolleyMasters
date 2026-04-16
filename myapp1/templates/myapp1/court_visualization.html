@@ -8,61 +8,177 @@
 
     <main class="inner-page-content">
         <h1 class="players-page-title">Volleyball Court Layout</h1>
-        <p class="players-page-subtitle">Roster for game on February 20, 2026</p>
 
+        {% if selected_game %}
+        <p class="players-page-subtitle">
+            {{ selected_game.team_name }} vs {{ selected_game.opponent }} on {{ selected_game.match_date }}
+        </p>
+        {% else %}
+        <p class="players-page-subtitle">Choose a team and date to view the roster.</p>
+        {% endif %}
+
+        {% if profile.role == 'Player' or profile.role == 'Parent' %}
+<section class="content-card profile-summary-card">
+    <div class="profile-summary-wrap">
+        {% if profile.profile_picture %}
+        <img src="{{ profile.profile_picture.url }}" alt="Profile Picture" class="profile-summary-avatar">
+        {% else %}
+        <div class="profile-summary-avatar profile-summary-fallback">
+            {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
+        </div>
+        {% endif %}
+
+        <div class="profile-summary-text">
+            <h2 class="section-title" style="margin-bottom: 6px;">
+                {{ request.user.get_full_name|default:request.user.username }}
+            </h2>
+            <p class="players-page-subtitle" style="margin-bottom: 8px;">
+                {{ profile.role }}
+                {% if profile.linked_player %}
+                • {{ profile.linked_player.position }}
+                • {{ profile.linked_player.team_name }}
+                {% endif %}
+            </p>
+
+            {% if profile.bio %}
+            <p>{{ profile.bio }}</p>
+            {% else %}
+            <p style="opacity: 0.8;">No bio added yet.</p>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+        <form method="get" class="dashboard-filters">
+            <select name="team" class="role-select" onchange="this.form.submit()">
+                {% for team in team_choices %}
+                <option value="{{ team }}" {% if selected_team == team %}selected{% endif %}>{{ team }}</option>
+                {% endfor %}
+            </select>
+
+            <select name="date" class="role-select" onchange="this.form.submit()">
+                {% for game_date in date_choices %}
+                <option value="{{ game_date }}" {% if selected_date == game_date %}selected{% endif %}>
+                    {{ game_date }}
+                </option>
+                {% endfor %}
+            </select>
+        </form>
+
+        {% if selected_game %}
         <div class="court-layout">
             <section class="team-column">
-                <h2 class="section-title">Team A</h2>
+                <h2 class="section-title">Full Roster</h2>
+
+                {% if can_manage_lineup and not demo_mode %}
+                <form method="post" class="lineup-list">
+                    {% csrf_token %}
+                    <input type="hidden" name="game_id" value="{{ selected_game.id }}">
+
+                    {% for entry in lineup_entries %}
+                    <div class="lineup-card">
+                        <span class="lineup-num">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                        <div style="flex: 1;">
+                            <strong>{{ entry.player.name }}</strong>
+                            <p>{{ entry.player.position }}</p>
+
+                            <div style="display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap;">
+                                <input
+                                    type="number"
+                                    name="order_{{ entry.id }}"
+                                    value="{{ entry.display_order }}"
+                                    min="1"
+                                    class="vm-input"
+                                    style="max-width: 110px;"
+                                    placeholder="Court order"
+                                >
+
+                                <select name="position_{{ entry.id }}" class="vm-input" style="min-width: 170px;">
+                                    <option value="Setter" {% if entry.assigned_position == "Setter" %}selected{% endif %}>Setter</option>
+                                    <option value="Outside Hitter" {% if entry.assigned_position == "Outside Hitter" %}selected{% endif %}>Outside Hitter</option>
+                                    <option value="Middle Blocker" {% if entry.assigned_position == "Middle Blocker" %}selected{% endif %}>Middle Blocker</option>
+                                    <option value="Opposite" {% if entry.assigned_position == "Opposite" %}selected{% endif %}>Opposite</option>
+                                    <option value="Libero" {% if entry.assigned_position == "Libero" %}selected{% endif %}>Libero</option>
+                                    <option value="Defensive Specialist" {% if entry.assigned_position == "Defensive Specialist" %}selected{% endif %}>Defensive Specialist</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+
+                    <div class="players-add-wrap">
+                        <button type="submit" class="vm-btn-outline">Save Lineup</button>
+                    </div>
+                </form>
+                {% else %}
                 <div class="lineup-list">
-                    <div class="lineup-card"><span class="lineup-num">12</span><div><strong>Mark Garcia</strong><p>Outside Hitter</p></div></div>
-                    <div class="lineup-card"><span class="lineup-num">7</span><div><strong>Sarah Johnson</strong><p>Setter</p></div></div>
-                    <div class="lineup-card"><span class="lineup-num">8</span><div><strong>Emile Chen</strong><p>Libero</p></div></div>
-                    <div class="lineup-card"><span class="lineup-num">23</span><div><strong>Ashley Williams</strong><p>Middle Blocker</p></div></div>
-                    <div class="lineup-card"><span class="lineup-num">21</span><div><strong>Sami Martinez</strong><p>Setter</p></div></div>
-                    <div class="lineup-card"><span class="lineup-num">3</span><div><strong>Olivia Brown</strong><p>Outside Hitter</p></div></div>
+                    {% for entry in lineup_entries %}
+                    <div class="lineup-card">
+                        <span class="lineup-num">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                        <div>
+                            <strong>{{ entry.player.name }}</strong>
+                            <p>{{ entry.assigned_position|default:entry.player.position }}</p>
+                        </div>
+                    </div>
+                    {% endfor %}
                 </div>
+                {% endif %}
             </section>
 
             <section class="court-visual-box">
-                <div class="court-label top-label">Team A</div>
+                <div class="court-label top-label">{{ selected_game.team_name }}</div>
+
                 <div class="court-row">
-                    <span class="court-player-dot">12</span>
-                    <span class="court-player-dot">7</span>
-                    <span class="court-player-dot">8</span>
+                    {% for entry in active_starters|slice:":3" %}
+                    <span class="court-player-dot">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                    {% endfor %}
                 </div>
+
                 <div class="court-row">
-                    <span class="court-player-dot">23</span>
-                    <span class="court-player-dot">21</span>
-                    <span class="court-player-dot">3</span>
+                    {% for entry in active_starters|slice:"3:6" %}
+                    <span class="court-player-dot">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                    {% endfor %}
                 </div>
 
                 <div class="court-middle-line"></div>
 
-                <div class="court-label bottom-label">Team B</div>
+                <div class="court-label bottom-label">{{ selected_game.opponent }}</div>
                 <div class="court-row">
-                    <span class="court-player-dot">11</span>
-                    <span class="court-player-dot">4</span>
-                    <span class="court-player-dot">9</span>
+                    {% for entry in opponent_entries|slice:":3" %}
+                    <span class="court-player-dot">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                    {% endfor %}
                 </div>
                 <div class="court-row">
-                    <span class="court-player-dot">18</span>
-                    <span class="court-player-dot">2</span>
-                    <span class="court-player-dot">15</span>
+                    {% for entry in opponent_entries|slice:"3:6" %}
+                    <span class="court-player-dot">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                    {% endfor %}
                 </div>
             </section>
 
             <section class="team-column">
-                <h2 class="section-title">Team B</h2>
                 <div class="lineup-list">
-                    <div class="lineup-card"><span class="lineup-num">11</span><div><strong>Name</strong><p>Position</p></div></div>
-                    <div class="lineup-card"><span class="lineup-num">4</span><div><strong>Name</strong><p>Position</p></div></div>
-                    <div class="lineup-card"><span class="lineup-num">9</span><div><strong>Name</strong><p>Position</p></div></div>
-                    <div class="lineup-card"><span class="lineup-num">18</span><div><strong>Name</strong><p>Position</p></div></div>
-                    <div class="lineup-card"><span class="lineup-num">2</span><div><strong>Name</strong><p>Position</p></div></div>
-                    <div class="lineup-card"><span class="lineup-num">15</span><div><strong>Name</strong><p>Position</p></div></div>
+                    {% for entry in opponent_entries %}
+                    <div class="lineup-card">
+                        <span class="lineup-num">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                        <div>
+                            <strong>{{ entry.player.name }}</strong>
+                            <p>{{ entry.assigned_position }}</p>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="empty-state-card">
+                        <p>No opponent lineup available yet.</p>
+                    </div>
+                    {% endfor %}
                 </div>
             </section>
         </div>
+        {% else %}
+        <div class="empty-state-card">
+            <p>No game found for the selected team and date.</p>
+        </div>
+        {% endif %}
     </main>
 
     {% include 'myapp1/includes/menu_overlay.html' with active_page='court_visualization' %}

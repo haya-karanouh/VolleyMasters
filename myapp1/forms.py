@@ -393,6 +393,14 @@ class VoleyPlayerForm(forms.ModelForm):
             'status',
             'salary',
             'contactPerson',
+            'total_aces',
+            'total_blocks',
+            'serve_percentage',
+            'win_rate',
+            'total_kills',
+            'total_receptions',
+            'total_digs',
+            'service_aces',
         ]
         widgets = {
             'name': forms.TextInput(attrs={'class': 'vm-input'}),
@@ -406,6 +414,14 @@ class VoleyPlayerForm(forms.ModelForm):
             'status': forms.Select(attrs={'class': 'vm-input'}),
             'salary': forms.NumberInput(attrs={'class': 'vm-input'}),
             'contactPerson': forms.TextInput(attrs={'class': 'vm-input'}),
+            'total_aces': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'total_blocks': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'serve_percentage': forms.NumberInput(attrs={'class': 'vm-input', 'step': '0.01'}),
+            'win_rate': forms.NumberInput(attrs={'class': 'vm-input', 'step': '0.01'}),
+            'total_kills': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'total_receptions': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'total_digs': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'service_aces': forms.NumberInput(attrs={'class': 'vm-input'}),
         }
 
     def __init__(self, *args, **kwargs):

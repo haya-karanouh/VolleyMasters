@@ -7,6 +7,8 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
+from types import SimpleNamespace
+from django.utils import timezone
 
 from .models import (
     Announcement,
@@ -32,6 +34,7 @@ from .forms import (
     TeamForm,
     UserUpdateForm,
     VoleyPlayerForm,
+    get_team_choices,
 )
 
 
@@ -124,6 +127,8 @@ def render_admin_panel(request, team_form=None, court_form=None):
         'team_form': team_form or TeamForm(prefix='team'),
         'court_form': court_form or CourtForm(prefix='court'),
         'role_choices': UserProfile.ROLE_CHOICES,
+        'players': VoleyPlayer.objects.order_by('name'),
+        'team_choices': VoleyPlayer.TEAM_CHOICES,
     }
     return render(request, 'myapp1/admin_panel.html', context)
 
@@ -145,6 +150,9 @@ def player_list(request):
 
 @login_required
 def add_player(request):
+    if not user_is_coach(request.user):
+        return redirect('dashboard')
+
     if request.method == 'POST':
         form = VoleyPlayerForm(request.POST)
         if form.is_valid():
@@ -155,8 +163,12 @@ def add_player(request):
     return render(request, 'myapp1/player_form.html', {'form': form, 'title': 'Add Player'})
 
 
+
 @login_required
 def update_player(request, player_id):
+    if not user_is_coach(request.user):
+        return redirect('dashboard')
+
     player = get_object_or_404(VoleyPlayer, id=player_id)
     if request.method == 'POST':
         form = VoleyPlayerForm(request.POST, instance=player)
@@ -170,6 +182,9 @@ def update_player(request, player_id):
 
 @login_required
 def delete_player(request, player_id):
+    if not user_is_coach(request.user):
+        return redirect('dashboard')
+
     player = get_object_or_404(VoleyPlayer, id=player_id)
     if request.method == 'POST':
         player.delete()
@@ -185,15 +200,14 @@ def home_view(request):
 
 def login_view(request):
     if request.user.is_authenticated:
-        return redirect('dashboard')
+        return redirect('home')
 
     if request.method == 'POST':
         form = EmailAuthenticationForm(request, data=request.POST)
         if form.is_valid():
             login(request, form.get_user())
             ensure_profile(request.user)
-            messages.success(request, f"Welcome back, {request.user.get_full_name() or request.user.username}.")
-            return redirect(get_safe_redirect(request))
+            return redirect(get_safe_redirect(request, fallback_name='home'))
     else:
         form = EmailAuthenticationForm()
 
@@ -205,7 +219,7 @@ def login_view(request):
 
 def signup_view(request):
     if request.user.is_authenticated:
-        return redirect('dashboard')
+        return redirect('home')
 
     if request.method == 'POST':
         form = SignUpForm(request.POST)
@@ -213,8 +227,7 @@ def signup_view(request):
             user = form.save()
             UserProfile.objects.get_or_create(user=user, defaults={'role': 'Player'})
             login(request, user)
-            messages.success(request, 'Your account is ready. Welcome to VolleyMasters.')
-            return redirect('dashboard')
+            return redirect('home')
     else:
         form = SignUpForm()
 
@@ -223,7 +236,6 @@ def signup_view(request):
 
 def logout_view(request):
     logout(request)
-    messages.info(request, 'You have been logged out.')
     return redirect('home')
 
 
@@ -238,8 +250,7 @@ def edit_profile_view(request):
         if user_form.is_valid() and profile_form.is_valid():
             user_form.save()
             profile_form.save()
-            messages.success(request, 'Your profile has been updated.')
-            return redirect('edit_profile')
+            return redirect('home')
     else:
         user_form = UserUpdateForm(instance=request.user)
         profile_form = ProfileUpdateForm(instance=profile)
@@ -251,7 +262,11 @@ def edit_profile_view(request):
     })
 
 
+@login_required
 def players_roster_view(request):
+    if not user_is_coach(request.user):
+        return redirect('dashboard')
+
     players = VoleyPlayer.objects.all().order_by('team_name', 'name')
     return render(request, 'myapp1/players_roster.html', {'players': players})
 
@@ -299,16 +314,31 @@ def update_user_role_view(request, user_id):
 
     if request.method == 'POST':
         role = request.POST.get('role')
+        linked_player_id = request.POST.get('linked_player')
+        team_name = request.POST.get('team_name', '')
+
         valid_roles = {choice[0] for choice in UserProfile.ROLE_CHOICES}
+        valid_teams = {choice[0] for choice in VoleyPlayer.TEAM_CHOICES}
 
         if role in valid_roles:
             profile.role = role
-            profile.save(update_fields=['role'])
+
+            if team_name in valid_teams or team_name == '':
+                profile.team_name = team_name
+
+            if linked_player_id:
+                linked_player = VoleyPlayer.objects.filter(id=linked_player_id).first()
+                profile.linked_player = linked_player
+                if linked_player:
+                    profile.team_name = linked_player.team_name
+            else:
+                profile.linked_player = None
+
+            profile.save()
 
             if not user_account.is_superuser:
                 user_account.is_staff = role == 'Admin'
                 user_account.save(update_fields=['is_staff'])
-            messages.success(request, f'Updated role for {user_account.get_full_name() or user_account.username}.')
 
     return redirect('admin_panel')
 
@@ -347,9 +377,15 @@ def update_court_availability_view(request, court_id):
 
 @login_required
 def attendance_view(request):
-    can_manage_attendance = user_is_coach(request.user)
-    session_form = AttendanceSessionForm() if can_manage_attendance else None
+    if not user_is_coach(request.user):
+        return redirect('dashboard')
+
+    can_manage_attendance = True
+    session_form = AttendanceSessionForm()
     sessions = AttendanceSession.objects.select_related('coach').prefetch_related('records__player')
+
+    for session in sessions:
+        ensure_profile(session.coach)
 
     selected_session = None
     selected_session_id = request.GET.get('session')
@@ -362,9 +398,6 @@ def attendance_view(request):
         selected_session = sessions[0]
 
     if request.method == 'POST':
-        if not can_manage_attendance:
-            raise PermissionDenied
-
         action = request.POST.get('action')
 
         if action == 'create_session':
@@ -375,7 +408,6 @@ def attendance_view(request):
                     session.coach = request.user
                     session.save()
                     build_attendance_records(session)
-                messages.success(request, 'Attendance session created.')
                 return redirect(f"{reverse('attendance')}?session={session.id}")
         elif action == 'save_attendance':
             session = get_object_or_404(
@@ -392,7 +424,6 @@ def attendance_view(request):
                     if submitted_status in valid_statuses:
                         record.status = submitted_status
                         record.save(update_fields=['status'])
-            messages.success(request, 'Attendance updated.')
             return redirect(f"{reverse('attendance')}?session={session.id}")
 
     weekly_sessions = AttendanceSession.objects.prefetch_related('records').all()[:8]
@@ -440,14 +471,14 @@ def attendance_view(request):
         },
     })
 
-
 @login_required
 def booking_view(request):
+    profile = ensure_profile(request.user)
     can_create_booking = user_is_coach(request.user)
-    manageable_booking_ids = set()
+    is_read_only_booking = profile.role in ['Player', 'Parent']
 
     if request.method == 'POST':
-        if not user_is_coach(request.user):
+        if not can_create_booking:
             raise PermissionDenied
 
         form = PracticeBookingForm(request.POST)
@@ -455,12 +486,23 @@ def booking_view(request):
             booking = form.save(commit=False)
             booking.coach = request.user
             booking.save()
-            messages.success(request, 'Practice booking created successfully.')
             return redirect('booking')
     else:
-        form = PracticeBookingForm()
+        form = PracticeBookingForm() if can_create_booking else None
 
-    bookings = PracticeBooking.objects.select_related('coach').order_by('date', 'start_time')
+    bookings = PracticeBooking.objects.select_related('coach').filter(
+        date__gte=timezone.localdate()
+    ).order_by('date', 'start_time')
+
+    if is_read_only_booking:
+        if profile.linked_player:
+            bookings = bookings.filter(team_name=profile.linked_player.team_name)
+        else:
+            bookings = bookings.none()
+
+    for booking in bookings:
+        ensure_profile(booking.coach)
+
     manageable_booking_ids = {
         booking.id for booking in bookings if user_can_manage_booking(request.user, booking)
     }
@@ -468,33 +510,30 @@ def booking_view(request):
     return render(request, 'myapp1/booking.html', {
         'form': form,
         'bookings': bookings,
+        'profile': profile,
         'can_create_booking': can_create_booking,
+        'is_read_only_booking': is_read_only_booking,
         'manageable_booking_ids': manageable_booking_ids,
     })
 
 @login_required
-def edit_booking_view(request, booking_id):
-    if not user_is_coach(request.user):
-        raise PermissionDenied
+def edit_booking(request, booking_id):
+    booking = get_object_or_404(PracticeBooking, id=booking_id)
 
-    booking = get_manageable_booking(request, booking_id)
+    if not user_can_manage_booking(request.user, booking):
+        raise PermissionDenied
 
     if request.method == 'POST':
         form = PracticeBookingForm(request.POST, instance=booking)
         if form.is_valid():
-            updated_booking = form.save(commit=False)
-            updated_booking.coach = booking.coach
-            updated_booking.save()
-            messages.success(request, 'Booking updated successfully.')
+            form.save()
             return redirect('booking')
     else:
         form = PracticeBookingForm(instance=booking)
 
     return render(request, 'myapp1/booking_form.html', {
         'form': form,
-        'booking': booking,
         'title': 'Edit Booking',
-        'submit_label': 'Save Booking Changes',
     })
 
 
@@ -532,6 +571,10 @@ def announcements_view(request):
         form = AnnouncementForm()
 
     announcements = Announcement.objects.filter(is_archived=False).select_related('author')
+
+    for announcement in announcements:
+        ensure_profile(announcement.author)
+
     return render(request, 'myapp1/announcements.html', {
         'form': form,
         'announcements': announcements,
@@ -578,7 +621,6 @@ def archive_announcement_view(request, announcement_id):
 
     return redirect('announcements')
 
-
 @login_required
 def dashboard_view(request):
     profile = ensure_profile(request.user)
@@ -587,6 +629,52 @@ def dashboard_view(request):
     manageable_game_ids = {
         game.id for game in games if user_can_manage_game(request.user, game)
     }
+
+    can_view_dashboard_filters = profile.role in ['Coach', 'Admin'] or request.user.is_staff or request.user.is_superuser
+    is_individual_dashboard = profile.role in ['Player', 'Parent']
+
+    team_choices = get_team_choices()
+    selected_team = request.GET.get('team', 'all')
+    selected_player_id = request.GET.get('player')
+
+    players_queryset = VoleyPlayer.objects.all().order_by('name')
+    if selected_team != 'all':
+        players_queryset = players_queryset.filter(team_name=selected_team)
+
+    if can_view_dashboard_filters:
+        if selected_player_id:
+            selected_player = players_queryset.filter(id=selected_player_id).first()
+        else:
+            selected_player = players_queryset.first()
+    else:
+        selected_player = profile.linked_player
+
+    if selected_player:
+        dashboard_stats = {
+            'total_aces': selected_player.total_aces,
+            'total_blocks': selected_player.total_blocks,
+            'serve_percentage': selected_player.serve_percentage,
+            'win_rate': selected_player.win_rate,
+            'total_kills': selected_player.total_kills,
+            'total_receptions': selected_player.total_receptions,
+            'total_digs': selected_player.total_digs,
+            'service_aces': selected_player.service_aces,
+            'player_name': selected_player.name,
+            'player_position': selected_player.position,
+        }
+    else:
+        dashboard_stats = {
+            'total_aces': 0,
+            'total_blocks': 0,
+            'serve_percentage': 0,
+            'win_rate': 0,
+            'total_kills': 0,
+            'total_receptions': 0,
+            'total_digs': 0,
+            'service_aces': 0,
+            'player_name': 'No player linked',
+            'player_position': '',
+        }
 
     if request.method == 'POST':
         if not user_is_coach(request.user):
@@ -610,9 +698,14 @@ def dashboard_view(request):
         'profile': profile,
         'can_manage_games': request.user.is_authenticated and user_is_coach(request.user),
         'manageable_game_ids': manageable_game_ids,
+        'can_view_dashboard_filters': can_view_dashboard_filters,
+        'is_individual_dashboard': is_individual_dashboard,
+        'team_choices': team_choices,
+        'selected_team': selected_team,
+        'player_choices': players_queryset,
+        'selected_player_id': str(selected_player_id) if selected_player_id else '',
+        'dashboard_stats': dashboard_stats,
     })
-
-
 @login_required
 def cancel_game_view(request, game_id):
     if not user_is_coach(request.user):
@@ -678,5 +771,169 @@ def game_lineup_view(request, game_id):
     })
 
 
+@login_required
 def court_visualization_view(request):
-    return render(request, 'myapp1/court_visualization.html')
+    profile = ensure_profile(request.user)
+    can_manage_lineup = user_is_coach(request.user)
+    demo_mode = False
+
+    all_games = Game.objects.prefetch_related('lineup_entries__player').order_by(
+        'team_name', 'match_date', 'start_time'
+    )
+
+    if profile.role in ['Player', 'Parent'] and profile.linked_player:
+        all_games = all_games.filter(team_name=profile.linked_player.team_name)
+
+    team_choices = sorted(set(all_games.values_list('team_name', flat=True)))
+
+    if not team_choices:
+        demo_mode = True
+        team_choices = ['Varsity A']
+        selected_team = request.GET.get('team', 'Varsity A')
+
+        date_choices = ['2026-02-20']
+        selected_date = request.GET.get('date', '2026-02-20')
+
+        selected_game = SimpleNamespace(
+            id='demo',
+            team_name='Varsity A',
+            opponent='Opponent',
+            match_date='2026-02-20',
+        )
+
+        demo_players = [
+            {'jersey': '12', 'name': 'Mark Garcia', 'position': 'Outside Hitter'},
+            {'jersey': '7', 'name': 'Sarah Johnson', 'position': 'Setter'},
+            {'jersey': '8', 'name': 'Emile Chen', 'position': 'Libero'},
+            {'jersey': '23', 'name': 'Ashley Williams', 'position': 'Middle Blocker'},
+            {'jersey': '21', 'name': 'Sami Martinez', 'position': 'Setter'},
+            {'jersey': '3', 'name': 'Olivia Brown', 'position': 'Outside Hitter'},
+            {'jersey': '15', 'name': 'Nina Carter', 'position': 'Opposite'},
+            {'jersey': '18', 'name': 'Leah Adams', 'position': 'Defensive Specialist'},
+        ]
+
+        demo_opponent_players = [
+            {'jersey': '11', 'name': 'Lina Cooper', 'position': 'Setter'},
+            {'jersey': '4', 'name': 'Maya Brooks', 'position': 'Outside Hitter'},
+            {'jersey': '9', 'name': 'Tara Reed', 'position': 'Libero'},
+            {'jersey': '18', 'name': 'Nora Bell', 'position': 'Middle Blocker'},
+            {'jersey': '2', 'name': 'Zoe Ward', 'position': 'Opposite'},
+            {'jersey': '15', 'name': 'Ella Price', 'position': 'Outside Hitter'},
+        ]
+
+        lineup_entries = []
+        for index, player_data in enumerate(demo_players, start=1):
+            lineup_entries.append(
+                SimpleNamespace(
+                    id=index,
+                    jersey_snapshot=player_data['jersey'],
+                    assigned_position=player_data['position'],
+                    display_order=index,
+                    player=SimpleNamespace(
+                        name=player_data['name'],
+                        position=player_data['position'],
+                        jersey_number=player_data['jersey'],
+                    ),
+                )
+            )
+
+        opponent_entries = []
+        for index, player_data in enumerate(demo_opponent_players, start=1):
+            opponent_entries.append(
+                SimpleNamespace(
+                    id=f"opp-{index}",
+                    jersey_snapshot=player_data['jersey'],
+                    assigned_position=player_data['position'],
+                    display_order=index,
+                    player=SimpleNamespace(
+                        name=player_data['name'],
+                        position=player_data['position'],
+                        jersey_number=player_data['jersey'],
+                    ),
+                )
+            )
+
+        active_starters = lineup_entries[:6]
+
+        return render(request, 'myapp1/court_visualization.html', {
+            'profile': profile,
+            'can_manage_lineup': can_manage_lineup,
+            'team_choices': team_choices,
+            'selected_team': selected_team,
+            'date_choices': date_choices,
+            'selected_date': selected_date,
+            'selected_game': selected_game,
+            'lineup_entries': lineup_entries,
+            'active_starters': active_starters,
+            'demo_mode': demo_mode,
+            'opponent_entries': opponent_entries,
+        })
+
+    selected_team = request.GET.get('team')
+    if not selected_team and team_choices:
+        selected_team = team_choices[0]
+
+    games_for_team = all_games.filter(team_name=selected_team) if selected_team else all_games.none()
+
+    date_choices = []
+    seen_dates = set()
+    for game in games_for_team:
+        date_str = game.match_date.isoformat()
+        if date_str not in seen_dates:
+            date_choices.append(date_str)
+            seen_dates.add(date_str)
+
+    selected_date = request.GET.get('date')
+    if not selected_date and date_choices:
+        selected_date = date_choices[0]
+
+    selected_game = None
+    if selected_team and selected_date:
+        selected_game = games_for_team.filter(match_date=selected_date).order_by('start_time').first()
+
+    if request.method == 'POST':
+        if not can_manage_lineup:
+            raise PermissionDenied
+
+        game = get_manageable_game(request, request.POST.get('game_id'))
+
+        for entry in game.lineup_entries.select_related('player'):
+            assigned_position = request.POST.get(f'position_{entry.id}')
+            display_order = request.POST.get(f'order_{entry.id}')
+
+            if assigned_position:
+                entry.assigned_position = assigned_position
+
+            if display_order and display_order.isdigit():
+                entry.display_order = int(display_order)
+
+            entry.save(update_fields=['assigned_position', 'display_order'])
+
+        messages.success(request, 'Lineup updated successfully.')
+        return redirect(
+            f"{reverse('court_visualization')}?team={game.team_name}&date={game.match_date.isoformat()}"
+        )
+
+    lineup_entries = []
+    active_starters = []
+    opponent_entries = []
+
+    if selected_game:
+        lineup_entries = list(
+            selected_game.lineup_entries.select_related('player').order_by('display_order', 'player__name')
+        )
+        active_starters = lineup_entries[:6]
+
+    return render(request, 'myapp1/court_visualization.html', {
+        'profile': profile,
+        'can_manage_lineup': can_manage_lineup,
+        'team_choices': team_choices,
+        'selected_team': selected_team or '',
+        'date_choices': date_choices,
+        'selected_date': selected_date or '',
+        'selected_game': selected_game,
+        'lineup_entries': lineup_entries,
+        'active_starters': active_starters,
+        'demo_mode': demo_mode,
+        'opponent_entries': opponent_entries,
+    })

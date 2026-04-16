@@ -8,12 +8,28 @@
 
     <main class="inner-page-content">
         <h1 class="players-page-title">Team News</h1>
+
+        {% if can_create_announcement %}
         <p class="players-page-subtitle">Create updates, schedule changes, and reminders for your team.</p>
+        {% else %}
+        <p class="players-page-subtitle">View updates, schedule changes, and reminders shared with your team.</p>
+        {% endif %}
 
         <div class="two-column-layout">
             {% if can_create_announcement %}
             <section class="content-card">
                 <h2 class="section-title">Create Announcement</h2>
+
+                <div class="mini-profile-chip" style="margin-bottom: 10px;">
+                    {% if request.user.profile.profile_picture %}
+                    <img src="{{ request.user.profile.profile_picture.url }}" alt="Author" class="mini-profile-avatar">
+                    {% else %}
+                    <div class="mini-profile-avatar mini-profile-fallback">
+                        {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
+                    </div>
+                    {% endif %}
+                    <span>{{ request.user.get_full_name|default:request.user.username }}</span>
+                </div>
 
                 <form method="post" class="auth-form announcement-form">
                     {% csrf_token %}
@@ -54,7 +70,11 @@
             {% endif %}
 
             <section class="content-card">
+                {% if can_create_announcement %}
                 <h2 class="section-title">Shared Updates</h2>
+                {% else %}
+                <h2 class="section-title">Team Updates</h2>
+                {% endif %}
 
                 {% for announcement in announcements %}
                 <div class="announcement-card">
@@ -62,12 +82,25 @@
                         <h3>{{ announcement.title }}</h3>
                         <span class="small-pill active-pill">{{ announcement.category }}</span>
                     </div>
+
+                    <div class="mini-profile-chip" style="margin-bottom: 10px;">
+                        {% if announcement.author.profile.profile_picture %}
+                        <img src="{{ announcement.author.profile.profile_picture.url }}" alt="Author" class="mini-profile-avatar">
+                        {% else %}
+                        <div class="mini-profile-avatar mini-profile-fallback">
+                            {{ announcement.author.first_name|default:announcement.author.username|slice:":1"|upper }}
+                        </div>
+                        {% endif %}
+                        <span>{{ announcement.author.get_full_name|default:announcement.author.username }}</span>
+                    </div>
+
                     <p class="announcement-meta">
                         {{ announcement.created_at|date:"F j, Y" }} at {{ announcement.created_at|time:"g:i A" }}
                         | {{ announcement.team_name }}
-                        | Posted by {{ announcement.author.get_full_name|default:announcement.author.username }}
                     </p>
+
                     <p>{{ announcement.message }}</p>
+
                     {% if announcement.author == request.user %}
                     <div class="announcement-actions">
                         <a href="{% url 'edit_announcement' announcement.id %}" class="small-outline-btn">Edit</a>

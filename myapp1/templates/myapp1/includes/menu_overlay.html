@@ -4,10 +4,26 @@
         <a href="{% url 'home' %}" class="menu-link {% if active_page == 'home' %}active-menu-link{% endif %}">Main</a>
         <a href="{% url 'dashboard' %}" class="menu-link {% if active_page == 'dashboard' %}active-menu-link{% endif %}">Dashboard</a>
         <a href="{% url 'court_visualization' %}" class="menu-link {% if active_page == 'court_visualization' %}active-menu-link{% endif %}">Court Visualization</a>
-        <a href="{% url 'players_roster' %}" class="menu-link {% if active_page == 'players_roster' %}active-menu-link{% endif %}">Teams</a>
+        {% if request.user.is_authenticated %}
+            {% if request.user.is_staff or request.user.profile.role == 'Coach' %}
+            <a href="{% url 'players_roster' %}" class="menu-link {% if active_page == 'players_roster' %}active-menu-link{% endif %}">Teams</a>
+            {% endif %}
+        {% endif %}
+        {% if request.user.is_authenticated %}
+            {% if request.user.is_staff or request.user.profile.role == 'Coach' %}
+            <a href="{% url 'booking' %}" class="menu-link {% if active_page == 'booking' %}active-menu-link{% endif %}">Booking</a>
+            {% else %}
+            <a href="{% url 'booking' %}" class="menu-link {% if active_page == 'booking' %}active-menu-link{% endif %}">Practice Schedule</a>
+            {% endif %}
+        {% else %}
         <a href="{% url 'booking' %}" class="menu-link {% if active_page == 'booking' %}active-menu-link{% endif %}">Booking</a>
+        {% endif %}
         <a href="{% url 'announcements' %}" class="menu-link {% if active_page == 'announcements' %}active-menu-link{% endif %}">Announcements</a>
-        <a href="{% url 'attendance' %}" class="menu-link {% if active_page == 'attendance' %}active-menu-link{% endif %}">Attendance</a>
+        {% if request.user.is_authenticated %}
+            {% if request.user.is_staff or request.user.profile.role == 'Coach' %}
+            <a href="{% url 'attendance' %}" class="menu-link {% if active_page == 'attendance' %}active-menu-link{% endif %}">Attendance</a>
+            {% endif %}
+        {% endif %}
         {% if request.user.is_authenticated and request.user.is_staff %}
         <a href="{% url 'admin_panel' %}" class="menu-link {% if active_page == 'admin_panel' %}active-menu-link{% endif %}">Admin Panel</a>
         {% endif %}

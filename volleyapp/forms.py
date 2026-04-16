@@ -10,9 +10,24 @@ class TeamForm(forms.ModelForm):
 class VoleyPlayerForm(forms.ModelForm):
     class Meta:
         model = VoleyPlayer
-        fields = ['name', 'date_joined', 'position', 'salary', 'contact_person', 'team']
+        fields = ['name', 'date_joined', 'position', 'salary', 'contact_person', 'team','total_aces',
+        'total_blocks',
+        'serve_percentage',
+        'win_rate',
+        'total_kills',
+        'total_receptions',
+        'total_digs',
+        'service_aces',]
         widgets = {
             'team': forms.Select(attrs={'style': 'width:100%; padding:8px; margin-top:5px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box; font-size:14px;'}),
+            'total_aces': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'total_blocks': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'serve_percentage': forms.NumberInput(attrs={'class': 'vm-input', 'step': '0.01'}),
+            'win_rate': forms.NumberInput(attrs={'class': 'vm-input', 'step': '0.01'}),
+            'total_kills': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'total_receptions': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'total_digs': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'service_aces': forms.NumberInput(attrs={'class': 'vm-input'}),
         }
         labels = {
             'team': 'Team',

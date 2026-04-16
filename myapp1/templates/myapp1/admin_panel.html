@@ -46,13 +46,33 @@
                             </td>
                             <td>
                                 {% if user_account != request.user and not user_account.is_superuser %}
-                                <form method="post" action="{% url 'update_user_role' user_account.id %}" class="inline-action-form">
+                               <form method="post" action="{% url 'update_user_role' user_account.id %}" class="inline-action-form">
                                     {% csrf_token %}
+
                                     <select name="role" class="role-select">
                                         {% for value, label in role_choices %}
                                         <option value="{{ value }}" {% if user_account.profile.role == value %}selected{% endif %}>{{ label }}</option>
                                         {% endfor %}
                                     </select>
+
+                                    <select name="linked_player" class="role-select">
+                                        <option value="">No linked player</option>
+                                        {% for player in players %}
+                                        <option value="{{ player.id }}" {% if user_account.profile.linked_player_id == player.id %}selected{% endif %}>
+                                            {{ player.name }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+
+                                    <select name="team_name" class="role-select">
+                                        <option value="">No team</option>
+                                        {% for value, label in team_choices %}
+                                        <option value="{{ value }}" {% if user_account.profile.team_name == value %}selected{% endif %}>
+                                            {{ label }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+
                                     <button type="submit" class="small-outline-btn">Save Role</button>
                                 </form>
                                 {% else %}

@@ -1,14 +1,25 @@
 {% extends 'myapp1/base.html' %}
 
-{% block title %}VolleyMasters - Booking{% endblock %}
+{% block title %}
+    {% if can_create_booking %}
+        VolleyMasters - Booking
+    {% else %}
+        VolleyMasters - Practice Schedule
+    {% endif %}
+{% endblock %} 
 
 {% block body %}
 <div class="app-page">
     {% include 'myapp1/includes/app_topbar.html' with menu_button_text='Menu' %}
 
     <main class="inner-page-content">
+        {% if can_create_booking %}
         <h1 class="players-page-title">Reserve Practice Time</h1>
         <p class="players-page-subtitle">Create a court booking for your team practice session</p>
+        {% else %}
+        <h1 class="players-page-title">Practice Schedule</h1>
+        <p class="players-page-subtitle">View your upcoming team practice sessions</p>
+        {% endif %}
 
         <div class="two-column-layout">
             {% if can_create_booking %}
@@ -68,7 +79,11 @@
             {% endif %}
 
             <section class="content-card">
+                {% if can_create_booking %}
                 <h2 class="section-title">Upcoming Bookings</h2>
+                {% else %}
+                <h2 class="section-title">Upcoming Practices</h2>
+                {% endif %}
 
                 <div class="session-list">
                     {% for booking in bookings %}
@@ -80,9 +95,18 @@
                         </div>
 
                         <div class="announcement-actions">
-                            <span class="small-pill active-pill">
-                                {{ booking.coach.get_full_name|default:booking.coach.username }}
-                            </span>
+                            {% if can_create_booking %}
+                            <div class="mini-profile-chip">
+                                {% if booking.coach.profile.profile_picture %}
+                                <img src="{{ booking.coach.profile.profile_picture.url }}" alt="Coach" class="mini-profile-avatar">
+                                {% else %}
+                                <div class="mini-profile-avatar mini-profile-fallback">
+                                    {{ booking.coach.first_name|default:booking.coach.username|slice:":1"|upper }}
+                                </div>
+                                {% endif %}
+                                <span>{{ booking.coach.get_full_name|default:booking.coach.username }}</span>
+                            </div>
+                            {% endif %}
 
                             {% if booking.id in manageable_booking_ids %}
                             <a href="{% url 'edit_booking' booking.id %}" class="small-outline-btn">Edit</a>
@@ -91,7 +115,11 @@
                     </div>
                     {% empty %}
                     <div class="empty-state-card">
+                        {% if can_create_booking %}
                         <p>No practice times have been reserved yet.</p>
+                        {% else %}
+                        <p>No upcoming practices found for your team yet.</p>
+                        {% endif %}
                     </div>
                     {% endfor %}
                 </div>

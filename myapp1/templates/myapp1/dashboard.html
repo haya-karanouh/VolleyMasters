@@ -8,228 +8,209 @@
 
     <main class="inner-page-content">
         <h1 class="players-page-title">Track What Matters</h1>
+        {% if is_individual_dashboard %}
+        <p class="players-page-subtitle">Your personal performance statistics</p>
+        {% else %}
         <p class="players-page-subtitle">Real-time performance analytics for coaches and players</p>
+        {% endif %}
 
-        <div class="section-actions-inline role-summary-row">
-            <span class="small-pill active-pill">Role: {{ profile.role }}</span>
-            <span class="small-pill">Signed in as {{ request.user.get_full_name|default:request.user.username }}</span>
+        <section class="content-card profile-summary-card">
+    <div class="profile-summary-wrap">
+        {% if profile.profile_picture %}
+        <img src="{{ profile.profile_picture.url }}" alt="Profile Picture" class="profile-summary-avatar">
+        {% else %}
+        <div class="profile-summary-avatar profile-summary-fallback">
+            {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
         </div>
+        {% endif %}
 
-        <div class="dashboard-filters">
-            <select class="role-select">
-                <option selected>Varsity Team</option>
-                <option>JV Team</option>
-                <option>U17-Club</option>
+        <div class="profile-summary-text">
+            <h2 class="section-title" style="margin-bottom: 6px;">
+                {{ request.user.get_full_name|default:request.user.username }}
+            </h2>
+            <p class="players-page-subtitle" style="margin-bottom: 8px;">
+                {{ profile.role }}
+                {% if profile.linked_player %}
+                • {{ profile.linked_player.position }}
+                {% endif %}
+            </p>
+
+            {% if profile.bio %}
+            <p>{{ profile.bio }}</p>
+            {% else %}
+            <p style="opacity: 0.8;">No bio added yet.</p>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+        {% if can_view_dashboard_filters %}
+        <form method="get" class="dashboard-filters">
+            <select name="team" class="role-select" onchange="this.form.submit()">
+                <option value="all" {% if selected_team == 'all' %}selected{% endif %}>All Teams</option>
+                {% for value, label in team_choices %}
+                <option value="{{ value }}" {% if selected_team == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
             </select>
 
-            <select class="role-select">
-                <option selected>All Players</option>
-                <option>Setters</option>
-                <option>Middle Blockers</option>
-                <option>Libero</option>
+            <select name="player" class="role-select" onchange="this.form.submit()">
+                {% for player in player_choices %}
+                <option value="{{ player.id }}" {% if selected_player_id == player.id|stringformat:"s" %}selected{% endif %}>
+                    {{ player.name }}
+                </option>
+                {% endfor %}
             </select>
-        </div>
+        </form>
+        {% endif %}
 
         <div class="stats-grid">
             <div class="stat-box">
                 <span class="stat-label">Total Aces</span>
-                <h3>331</h3>
-                <p>+12% vs last season</p>
+                <h3>{{ dashboard_stats.total_aces }}</h3>
+                <p>Current player stats</p>
             </div>
             <div class="stat-box">
                 <span class="stat-label">Total Blocks</span>
-                <h3>331</h3>
-                <p>+12% vs last season</p>
+                <h3>{{ dashboard_stats.total_blocks }}</h3>
+                <p>Current player stats</p>
             </div>
             <div class="stat-box">
                 <span class="stat-label">Serve Percentage</span>
-                <h3>331</h3>
-                <p>+12% vs last season</p>
+                <h3>{{ dashboard_stats.serve_percentage }}%</h3>
+                <p>Current player stats</p>
             </div>
             <div class="stat-box">
                 <span class="stat-label">Win Rate</span>
-                <h3>331</h3>
-                <p>+12% vs last season</p>
+                <h3>{{ dashboard_stats.win_rate }}%</h3>
+                <p>Current player stats</p>
             </div>
         </div>
 
-        <section class="section-block">
-            <div class="section-title-row">
-                <h2 class="section-title">SmartTrain AI Training Planner</h2>
-                <div class="section-actions-inline">
-                    <button class="small-pill active-pill">Individual</button>
-                    <button class="small-pill">Full Team</button>
+       
+    <section class="section-block">
+    <div class="section-title-row">
+        <h2 class="section-title">Upcoming Games</h2>
+        <div class="section-actions-inline">
+            {% if is_individual_dashboard and dashboard_stats.player_position %}
+            <span class="small-pill active-pill">Position: {{ dashboard_stats.player_position }}</span>
+            {% endif %}
+
+            {% if can_manage_games %}
+            <span class="small-pill active-pill">Coach Controls</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="two-column-layout">
+        {% if can_manage_games %}
+        <section class="content-card">
+            <h2 class="section-title">Create Game</h2>
+
+            <form method="post" class="auth-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_game">
+
+                {% if game_form.non_field_errors %}
+                <div class="form-errors">
+                    {{ game_form.non_field_errors }}
                 </div>
-            </div>
-
-            <div class="stats-grid three-cols">
-                <div class="stat-box">
-                    <span class="stat-label">Attendance Rate</span>
-                    <h3>96%</h3>
-                    <p>+3% from last month</p>
-                </div>
-                <div class="stat-box">
-                    <span class="stat-label">Performance Score</span>
-                    <h3>87</h3>
-                    <p>+5 from last week</p>
-                </div>
-                <div class="stat-box">
-                    <span class="stat-label">Injury Risk</span>
-                    <h3>LOW</h3>
-                    <p>Safe to train</p>
-                </div>
-            </div>
-        </section>
-
-        <section class="section-block">
-            <h2 class="section-title">AI Insights</h2>
-            <div class="insights-row">
-                <div class="insight-pill">Player stamina improved 12%</div>
-                <div class="insight-pill">Perfect attendance this week</div>
-                <div class="insight-pill">Block timing needs work</div>
-            </div>
-        </section>
-
-        <section class="section-block">
-            <h2 class="section-title">Player Statistics</h2>
-            <div class="stats-grid four-cols">
-                <div class="stat-box compact">
-                    <span class="stat-label">Total Kills</span>
-                    <h3>245</h3>
-                </div>
-                <div class="stat-box compact">
-                    <span class="stat-label">Total Receptions</span>
-                    <h3>113</h3>
-                </div>
-                <div class="stat-box compact">
-                    <span class="stat-label">Total Digs</span>
-                    <h3>210</h3>
-                </div>
-                <div class="stat-box compact">
-                    <span class="stat-label">Service Aces</span>
-                    <h3>60</h3>
-                </div>
-            </div>
-        </section>
-
-        <section class="section-block">
-            <div class="section-title-row">
-                <h2 class="section-title">Games & Lineups</h2>
-                {% if can_manage_games %}
-                <span class="small-pill active-pill">Coach Controls</span>
-                {% endif %}
-            </div>
-
-            <div class="two-column-layout">
-                {% if can_manage_games %}
-                <section class="content-card">
-                    <h2 class="section-title">Create Game</h2>
-
-                    <form method="post" class="auth-form">
-                        {% csrf_token %}
-                        <input type="hidden" name="action" value="create_game">
-
-                        {% if game_form.non_field_errors %}
-                        <div class="form-errors">
-                            {{ game_form.non_field_errors }}
-                        </div>
-                        {% endif %}
-
-                        <div class="form-group">
-                            <label for="{{ game_form.team_name.id_for_label }}">Team</label>
-                            {{ game_form.team_name }}
-                            {{ game_form.team_name.errors }}
-                        </div>
-
-                        <div class="form-group">
-                            <label for="{{ game_form.opponent.id_for_label }}">Opponent</label>
-                            {{ game_form.opponent }}
-                            {{ game_form.opponent.errors }}
-                        </div>
-
-                        <div class="form-group">
-                            <label for="{{ game_form.court.id_for_label }}">Court</label>
-                            {{ game_form.court }}
-                            {{ game_form.court.errors }}
-                        </div>
-
-                        <div class="form-group">
-                            <label for="{{ game_form.match_date.id_for_label }}">Match Date</label>
-                            {{ game_form.match_date }}
-                            {{ game_form.match_date.errors }}
-                        </div>
-
-                        <div class="booking-time-row">
-                            <div class="form-group">
-                                <label for="{{ game_form.start_time.id_for_label }}">Start Time</label>
-                                {{ game_form.start_time }}
-                                {{ game_form.start_time.errors }}
-                            </div>
-
-                            <div class="form-group">
-                                <label for="{{ game_form.end_time.id_for_label }}">End Time</label>
-                                {{ game_form.end_time }}
-                                {{ game_form.end_time.errors }}
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="{{ game_form.status.id_for_label }}">Status</label>
-                            {{ game_form.status }}
-                            {{ game_form.status.errors }}
-                        </div>
-
-                        <div class="form-group">
-                            <label for="{{ game_form.notes.id_for_label }}">Notes</label>
-                            {{ game_form.notes }}
-                            {{ game_form.notes.errors }}
-                        </div>
-
-                        <button type="submit" class="vm-btn-outline auth-btn">Create Game</button>
-                    </form>
-                </section>
                 {% endif %}
 
-                <section class="content-card">
-                    <h2 class="section-title">Scheduled Games</h2>
+                <div class="form-group">
+                    <label for="{{ game_form.team_name.id_for_label }}">Team</label>
+                    {{ game_form.team_name }}
+                    {{ game_form.team_name.errors }}
+                </div>
 
-                    <div class="session-list">
-                        {% for game in games %}
-                        <div class="session-item booking-item">
-                            <div>
-                                <strong>{{ game.team_name }} vs {{ game.opponent }}</strong>
-                                <p>{{ game.match_date }} | {{ game.start_time|time:"H:i" }} - {{ game.end_time|time:"H:i" }}</p>
-                                <p>{{ game.court|default:"No court assigned" }} | Status: {{ game.status }}</p>
-                            </div>
+                <div class="form-group">
+                    <label for="{{ game_form.opponent.id_for_label }}">Opponent</label>
+                    {{ game_form.opponent }}
+                    {{ game_form.opponent.errors }}
+                </div>
 
-                            <div class="announcement-actions">
-                                <a href="{% url 'game_lineup' game.id %}" class="small-outline-btn">View Lineup</a>
+                <div class="form-group">
+                    <label for="{{ game_form.court.id_for_label }}">Court</label>
+                    {{ game_form.court }}
+                    {{ game_form.court.errors }}
+                </div>
 
-                                {% if game.id in manageable_game_ids %}
-                                    <a href="{% url 'edit_game' game.id %}" class="small-outline-btn">Edit</a>
-                                    {% if game.status != 'Cancelled' %}
-                                    <form method="post" action="{% url 'cancel_game' game.id %}">
-                                        {% csrf_token %}
-                                        <button type="submit" class="small-outline-btn archive-btn">Cancel</button>
-                                    </form>
-                                    {% endif %}
+                <div class="form-group">
+                    <label for="{{ game_form.match_date.id_for_label }}">Match Date</label>
+                    {{ game_form.match_date }}
+                    {{ game_form.match_date.errors }}
+                </div>
 
-                                    <form method="post" action="{% url 'delete_game' game.id %}">
-                                        {% csrf_token %}
-                                        <button type="submit" class="small-outline-btn deactivate-btn">Delete</button>
-                                    </form>
-                                {% endif %}
-                            </div>
-                        </div>
-                        {% empty %}
-                        <div class="empty-state-card">
-                            <p>No games created yet.</p>
-                        </div>
-                        {% endfor %}
+                <div class="booking-time-row">
+                    <div class="form-group">
+                        <label for="{{ game_form.start_time.id_for_label }}">Start Time</label>
+                        {{ game_form.start_time }}
+                        {{ game_form.start_time.errors }}
                     </div>
-                </section>
+
+                    <div class="form-group">
+                        <label for="{{ game_form.end_time.id_for_label }}">End Time</label>
+                        {{ game_form.end_time }}
+                        {{ game_form.end_time.errors }}
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ game_form.status.id_for_label }}">Status</label>
+                    {{ game_form.status }}
+                    {{ game_form.status.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ game_form.notes.id_for_label }}">Notes</label>
+                    {{ game_form.notes }}
+                    {{ game_form.notes.errors }}
+                </div>
+
+                <button type="submit" class="vm-btn-outline auth-btn">Create Game</button>
+            </form>
+        </section>
+        {% endif %}
+
+        <section class="content-card">
+            <h2 class="section-title">Upcoming Games</h2>
+
+            <div class="session-list">
+                {% for game in games %}
+                <div class="session-item booking-item">
+                    <div>
+                        <strong>{{ game.team_name }} vs {{ game.opponent }}</strong>
+                        <p>{{ game.match_date }} | {{ game.start_time|time:"H:i" }} - {{ game.end_time|time:"H:i" }}</p>
+                        <p>Status: {{ game.status }}</p>
+                    </div>
+
+                    <div class="announcement-actions">
+                        <a href="{% url 'game_lineup' game.id %}" class="small-outline-btn">View Lineup</a>
+
+                        {% if game.id in manageable_game_ids %}
+                            <a href="{% url 'edit_game' game.id %}" class="small-outline-btn">Edit</a>
+                            {% if game.status != 'Cancelled' %}
+                            <form method="post" action="{% url 'cancel_game' game.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="small-outline-btn archive-btn">Cancel</button>
+                            </form>
+                            {% endif %}
+
+                            <form method="post" action="{% url 'delete_game' game.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="small-outline-btn deactivate-btn">Delete</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <div class="empty-state-card">
+                    <p>No upcoming games yet.</p>
+                </div>
+                {% endfor %}
             </div>
         </section>
+    </div>
+</section>
     </main>
 
     {% include 'myapp1/includes/menu_overlay.html' with active_page='dashboard' %}
