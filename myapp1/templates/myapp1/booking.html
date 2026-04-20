@@ -75,6 +75,32 @@
 
                     <button type="submit" class="vm-btn-outline auth-btn">Reserve Practice Time</button>
                 </form>
+
+                {% if booking_recommendations %}
+                <div class="section-block">
+                    <h3 class="section-title">Recommended Slots</h3>
+                    <p class="players-page-subtitle small-subtitle">Suggested openings based on court availability and current bookings.</p>
+
+                    <div class="session-list">
+                        {% for recommendation in booking_recommendations %}
+                        <div class="session-item booking-item">
+                            <div>
+                                <strong>{{ recommendation.court }}</strong>
+                                <p>{{ recommendation.date }} from {{ recommendation.start_time }} to {{ recommendation.end_time }}</p>
+                                <p>{{ recommendation.reason }}</p>
+                            </div>
+
+                            <a
+                                href="?team_name={{ recommendation.team_name|urlencode }}&court={{ recommendation.court|urlencode }}&date={{ recommendation.date|urlencode }}&start_time={{ recommendation.start_time|urlencode }}&end_time={{ recommendation.end_time|urlencode }}&purpose={{ recommendation.purpose|urlencode }}"
+                                class="small-outline-btn"
+                            >
+                                Use Suggestion
+                            </a>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
             </section>
             {% endif %}
 

@@ -5,10 +5,14 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.http import HttpResponse
 from django.urls import reverse
+from datetime import timedelta
 from django.utils.http import url_has_allowed_host_and_scheme
 from types import SimpleNamespace
 from django.utils import timezone
+from io import BytesIO
+from PIL import Image, ImageDraw, ImageFont
 
 from .models import (
     Announcement,
@@ -60,8 +64,45 @@ def user_can_manage_game(user, game):
     return user_is_admin(user) or (user.is_authenticated and game.coach_id == user.id)
 
 
+def user_can_view_player_stats(user, player):
+    if not user.is_authenticated:
+        return False
+    if user_is_coach(user):
+        return True
+    profile = ensure_profile(user)
+    return profile.linked_player_id == player.id
+
+
 def user_can_manage_attendance_session(user, session):
     return user_is_admin(user) or (user.is_authenticated and session.coach_id == user.id)
+
+
+DEFAULT_FORMATION_COORDINATES = {
+    1: (20, 72),
+    2: (50, 72),
+    3: (80, 72),
+    4: (20, 38),
+    5: (50, 38),
+    6: (80, 38),
+}
+FORMATION_OVERLAP_THRESHOLD = 12
+
+
+def get_default_formation_coordinates(display_order):
+    return DEFAULT_FORMATION_COORDINATES.get(
+        display_order,
+        (10 + ((display_order - 1) % 3) * 18, 90),
+    )
+
+
+def lineup_positions_overlap(lineup_positions, minimum_spacing=FORMATION_OVERLAP_THRESHOLD):
+    for index, current in enumerate(lineup_positions):
+        for other in lineup_positions[index + 1:]:
+            horizontal_gap = current['formation_x'] - other['formation_x']
+            vertical_gap = current['formation_y'] - other['formation_y']
+            if (horizontal_gap * horizontal_gap) + (vertical_gap * vertical_gap) < (minimum_spacing * minimum_spacing):
+                return current, other
+    return None
 
 
 def build_game_lineup(game):
@@ -73,12 +114,15 @@ def build_game_lineup(game):
     ).order_by('name')
 
     for index, player in enumerate(players[:12], start=1):
+        default_x, default_y = get_default_formation_coordinates(index)
         GameLineup.objects.create(
             game=game,
             player=player,
             assigned_position=player.position,
             jersey_snapshot=player.jersey_number or '',
             display_order=index,
+            formation_x=default_x,
+            formation_y=default_y,
         )
 
 
@@ -96,6 +140,317 @@ def build_attendance_records(session):
             player=player,
             status='Absent',
         )
+
+
+def build_booking_recommendations(team_name='', limit=3):
+    available_courts = [court.name for court in Court.objects.filter(is_available=True).order_by('name')]
+    if not available_courts:
+        available_courts = [value for value, _ in PracticeBooking.COURT_CHOICES]
+
+    standard_time_slots = [
+        ('16:00', '18:00', 'After-school training window'),
+        ('18:00', '20:00', 'Prime evening team session'),
+        ('20:00', '22:00', 'Late practice slot with fewer conflicts'),
+    ]
+
+    today = timezone.localdate()
+    existing_bookings = PracticeBooking.objects.filter(
+        date__gte=today,
+        date__lte=today + timedelta(days=10),
+    ).order_by('date', 'start_time')
+
+    recommendations = []
+    for day_offset in range(0, 10):
+        candidate_date = today + timedelta(days=day_offset)
+
+        for court_name in available_courts:
+            court_bookings = [
+                booking for booking in existing_bookings
+                if booking.date == candidate_date and booking.court == court_name
+            ]
+
+            for start_time, end_time, reason in standard_time_slots:
+                overlapping_booking = next(
+                    (
+                        booking for booking in court_bookings
+                        if booking.start_time.strftime('%H:%M') < end_time
+                        and booking.end_time.strftime('%H:%M') > start_time
+                    ),
+                    None,
+                )
+                if overlapping_booking:
+                    continue
+
+                recommendation_reason = reason
+                if team_name:
+                    same_team_recent = any(
+                        booking.team_name == team_name and booking.date == candidate_date
+                        for booking in existing_bookings
+                    )
+                    if not same_team_recent:
+                        recommendation_reason = f'{reason} and keeps {team_name} on an open day'
+
+                recommendations.append({
+                    'team_name': team_name,
+                    'court': court_name,
+                    'date': candidate_date.isoformat(),
+                    'start_time': start_time,
+                    'end_time': end_time,
+                    'purpose': 'Team practice',
+                    'reason': recommendation_reason,
+                })
+
+                if len(recommendations) >= limit:
+                    return recommendations
+
+    return recommendations
+
+
+def get_booking_form_initial_data(request):
+    initial_data = {}
+    for field_name in ['team_name', 'court', 'date', 'start_time', 'end_time', 'purpose']:
+        value = request.GET.get(field_name)
+        if value:
+            initial_data[field_name] = value
+    return initial_data
+
+
+def build_team_statistics(players_queryset, selected_team):
+    players = list(players_queryset)
+    total_players = len(players)
+    active_players = sum(1 for player in players if player.status == 'Active')
+
+    if total_players:
+        total_aces = sum(player.total_aces for player in players)
+        total_blocks = sum(player.total_blocks for player in players)
+        total_kills = sum(player.total_kills for player in players)
+        total_receptions = sum(player.total_receptions for player in players)
+        total_digs = sum(player.total_digs for player in players)
+        average_serve_percentage = round(
+            sum(float(player.serve_percentage) for player in players) / total_players,
+            2,
+        )
+        average_win_rate = round(
+            sum(float(player.win_rate) for player in players) / total_players,
+            2,
+        )
+    else:
+        total_aces = 0
+        total_blocks = 0
+        total_kills = 0
+        total_receptions = 0
+        total_digs = 0
+        average_serve_percentage = 0
+        average_win_rate = 0
+
+    team_label = selected_team if selected_team != 'all' else 'All Teams'
+
+    return {
+        'team_label': team_label,
+        'total_players': total_players,
+        'active_players': active_players,
+        'total_aces': total_aces,
+        'total_blocks': total_blocks,
+        'total_kills': total_kills,
+        'total_receptions': total_receptions,
+        'total_digs': total_digs,
+        'average_serve_percentage': average_serve_percentage,
+        'average_win_rate': average_win_rate,
+    }
+
+
+def build_player_injury_risk(player, reference_date=None):
+    if reference_date is None:
+        reference_date = timezone.localdate()
+
+    lookback_start = reference_date - timedelta(days=13)
+    recent_bookings = PracticeBooking.objects.filter(
+        team_name=player.team_name,
+        date__gte=lookback_start,
+        date__lte=reference_date,
+    ).count()
+    recent_games = Game.objects.filter(
+        team_name=player.team_name,
+        match_date__gte=lookback_start,
+        match_date__lte=reference_date,
+        status='Scheduled',
+    ).count()
+    attendance_records = list(
+        AttendanceRecord.objects.filter(
+            player=player,
+            session__session_date__gte=lookback_start,
+            session__session_date__lte=reference_date,
+        ).select_related('session')
+    )
+
+    late_count = sum(1 for record in attendance_records if record.status == 'Late')
+    excused_count = sum(1 for record in attendance_records if record.status == 'Excused')
+    absent_count = sum(1 for record in attendance_records if record.status == 'Absent')
+    present_like_count = sum(1 for record in attendance_records if record.status in ['Present', 'Late'])
+    workload_events = recent_bookings + recent_games + len(attendance_records)
+
+    score = 0
+    reasons = []
+
+    if player.status == 'Injured':
+        score += 5
+        reasons.append('Player is already marked injured')
+
+    if workload_events >= 10:
+        score += 3
+        reasons.append('Very heavy recent schedule')
+    elif workload_events >= 7:
+        score += 2
+        reasons.append('Heavy recent schedule')
+    elif workload_events >= 4:
+        score += 1
+        reasons.append('Moderate recent schedule')
+
+    if late_count + excused_count >= 2:
+        score += 1
+        reasons.append('Recovery pattern shows late or excused sessions')
+
+    if absent_count >= 1:
+        score += 2
+        reasons.append('Recent absence may indicate fatigue or discomfort')
+
+    if present_like_count >= 5 and workload_events >= 7:
+        score += 1
+        reasons.append('High sustained participation without much rest')
+
+    if score >= 5:
+        level = 'High'
+        accent_class = 'risk-high'
+    elif score >= 3:
+        level = 'Moderate'
+        accent_class = 'risk-moderate'
+    else:
+        level = 'Low'
+        accent_class = 'risk-low'
+
+    if not reasons:
+        reasons.append('No strong overload flags in the recent schedule')
+
+    return {
+        'level': level,
+        'accent_class': accent_class,
+        'score': score,
+        'workload_events': workload_events,
+        'recent_bookings': recent_bookings,
+        'recent_games': recent_games,
+        'late_count': late_count,
+        'excused_count': excused_count,
+        'absent_count': absent_count,
+        'present_like_count': present_like_count,
+        'reason': reasons[0],
+        'details': reasons,
+    }
+
+
+def build_injury_risk_summary(players_queryset):
+    players = list(players_queryset)
+    risk_cards = []
+    summary = {
+        'high': 0,
+        'moderate': 0,
+        'low': 0,
+    }
+
+    for player in players:
+        risk = build_player_injury_risk(player)
+        player.risk_indicator = risk
+        risk_cards.append(player)
+        summary[risk['level'].lower()] += 1
+
+    risk_cards.sort(key=lambda player: (-player.risk_indicator['score'], player.name))
+    return summary, risk_cards
+
+
+def build_statistics_report_lines(team_statistics, players_queryset):
+    lines = [
+        'VolleyMasters Statistics Report',
+        f"Selection: {team_statistics['team_label']}",
+        f"Total Players: {team_statistics['total_players']}",
+        f"Active Players: {team_statistics['active_players']}",
+        f"Team Aces: {team_statistics['total_aces']}",
+        f"Team Blocks: {team_statistics['total_blocks']}",
+        f"Team Kills: {team_statistics['total_kills']}",
+        f"Team Receptions: {team_statistics['total_receptions']}",
+        f"Team Digs: {team_statistics['total_digs']}",
+        f"Average Serve Percentage: {team_statistics['average_serve_percentage']}%",
+        f"Average Win Rate: {team_statistics['average_win_rate']}%",
+        '',
+        'Player Details',
+    ]
+
+    for player in players_queryset:
+        lines.extend([
+            f'Player: {player.name}',
+            f'  Team: {player.team_name} | Status: {player.status} | Position: {player.position}',
+            f'  Aces: {player.total_aces} | Blocks: {player.total_blocks} | Kills: {player.total_kills}',
+            f'  Receptions: {player.total_receptions} | Digs: {player.total_digs} | Service Aces: {player.service_aces}',
+            f'  Serve %: {player.serve_percentage} | Win Rate: {player.win_rate}',
+            '',
+        ])
+
+    if len(lines) == 13:
+        lines.append('No player statistics available for this selection.')
+
+    return lines
+
+
+def render_statistics_pdf(team_statistics, players_queryset):
+    lines = build_statistics_report_lines(team_statistics, players_queryset)
+    page_width = 1240
+    page_height = 1754
+    margin_x = 70
+    margin_y = 70
+    line_height = 30
+    max_lines_per_page = (page_height - (margin_y * 2)) // line_height
+
+    pages = []
+    font = ImageFont.load_default()
+
+    for start_index in range(0, len(lines), max_lines_per_page):
+        page = Image.new('RGB', (page_width, page_height), 'white')
+        draw = ImageDraw.Draw(page)
+        y_position = margin_y
+
+        for line in lines[start_index:start_index + max_lines_per_page]:
+            draw.text((margin_x, y_position), line, fill='black', font=font)
+            y_position += line_height
+
+        pages.append(page)
+
+    pdf_buffer = BytesIO()
+    if pages:
+        pages[0].save(pdf_buffer, format='PDF', resolution=100.0, save_all=True, append_images=pages[1:])
+    else:
+        empty_page = Image.new('RGB', (page_width, page_height), 'white')
+        empty_page.save(pdf_buffer, format='PDF', resolution=100.0)
+
+    return pdf_buffer.getvalue()
+
+
+@login_required
+def export_statistics_view(request):
+    profile = ensure_profile(request.user)
+    can_view_dashboard_filters = profile.role in ['Coach', 'Admin'] or request.user.is_staff or request.user.is_superuser
+    if not can_view_dashboard_filters:
+        raise PermissionDenied
+
+    selected_team = request.GET.get('team', 'all')
+    players_queryset = VoleyPlayer.objects.all().order_by('team_name', 'name')
+    if selected_team != 'all':
+        players_queryset = players_queryset.filter(team_name=selected_team)
+
+    team_statistics = build_team_statistics(players_queryset, selected_team)
+    filename_team = team_statistics['team_label'].replace(' ', '_')
+    pdf_bytes = render_statistics_pdf(team_statistics, players_queryset)
+
+    response = HttpResponse(pdf_bytes, content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{filename_team.lower()}_statistics_report.pdf"'
+    return response
 
 
 def get_manageable_game(request, game_id):
@@ -178,6 +533,33 @@ def update_player(request, player_id):
     else:
         form = VoleyPlayerForm(instance=player)
     return render(request, 'myapp1/player_form.html', {'form': form, 'title': 'Update Player'})
+
+
+@login_required
+def player_stats_view(request, player_id):
+    player = get_object_or_404(VoleyPlayer, id=player_id)
+
+    if not user_can_view_player_stats(request.user, player):
+        raise PermissionDenied
+
+    performance_cards = [
+        ('Total Aces', player.total_aces, 'Service pressure created'),
+        ('Total Blocks', player.total_blocks, 'Front-row defensive stops'),
+        ('Total Kills', player.total_kills, 'Points finished in attack'),
+        ('Total Receptions', player.total_receptions, 'Successful first contacts'),
+        ('Total Digs', player.total_digs, 'Back-row saves'),
+        ('Service Aces', player.service_aces, 'Direct service winners'),
+        ('Serve Percentage', f'{player.serve_percentage}%', 'Serving consistency'),
+        ('Win Rate', f'{player.win_rate}%', 'Match success contribution'),
+    ]
+    injury_risk = build_player_injury_risk(player)
+
+    return render(request, 'myapp1/player_stats.html', {
+        'player': player,
+        'performance_cards': performance_cards,
+        'injury_risk': injury_risk,
+        'can_manage_player': user_is_coach(request.user),
+    })
 
 
 @login_required
@@ -268,6 +650,8 @@ def players_roster_view(request):
         return redirect('dashboard')
 
     players = VoleyPlayer.objects.all().order_by('team_name', 'name')
+    for player in players:
+        player.risk_indicator = build_player_injury_risk(player)
     return render(request, 'myapp1/players_roster.html', {'players': players})
 
 
@@ -378,7 +762,7 @@ def update_court_availability_view(request, court_id):
 @login_required
 def attendance_view(request):
     if not user_is_coach(request.user):
-        return redirect('dashboard')
+        raise PermissionDenied
 
     can_manage_attendance = True
     session_form = AttendanceSessionForm()
@@ -476,6 +860,9 @@ def booking_view(request):
     profile = ensure_profile(request.user)
     can_create_booking = user_is_coach(request.user)
     is_read_only_booking = profile.role in ['Player', 'Parent']
+    team_name_choices = get_team_choices()
+    default_team_name = team_name_choices[0][0] if team_name_choices else ''
+    recommended_team_name = request.GET.get('team_name') or default_team_name
 
     if request.method == 'POST':
         if not can_create_booking:
@@ -488,7 +875,7 @@ def booking_view(request):
             booking.save()
             return redirect('booking')
     else:
-        form = PracticeBookingForm() if can_create_booking else None
+        form = PracticeBookingForm(initial=get_booking_form_initial_data(request)) if can_create_booking else None
 
     bookings = PracticeBooking.objects.select_related('coach').filter(
         date__gte=timezone.localdate()
@@ -506,10 +893,14 @@ def booking_view(request):
     manageable_booking_ids = {
         booking.id for booking in bookings if user_can_manage_booking(request.user, booking)
     }
+    booking_recommendations = build_booking_recommendations(
+        team_name=recommended_team_name if can_create_booking else '',
+    ) if can_create_booking else []
 
     return render(request, 'myapp1/booking.html', {
         'form': form,
         'bookings': bookings,
+        'booking_recommendations': booking_recommendations,
         'profile': profile,
         'can_create_booking': can_create_booking,
         'is_read_only_booking': is_read_only_booking,
@@ -624,11 +1015,10 @@ def archive_announcement_view(request, announcement_id):
 @login_required
 def dashboard_view(request):
     profile = ensure_profile(request.user)
-    games = Game.objects.select_related('coach').prefetch_related('lineup_entries__player')
+    upcoming_games = Game.objects.select_related('coach').prefetch_related('lineup_entries__player').filter(
+        match_date__gte=timezone.localdate()
+    ).order_by('match_date', 'start_time', 'team_name', 'opponent')
     game_form = GameForm() if request.user.is_authenticated and user_is_coach(request.user) else None
-    manageable_game_ids = {
-        game.id for game in games if user_can_manage_game(request.user, game)
-    }
 
     can_view_dashboard_filters = profile.role in ['Coach', 'Admin'] or request.user.is_staff or request.user.is_superuser
     is_individual_dashboard = profile.role in ['Player', 'Parent']
@@ -641,6 +1031,19 @@ def dashboard_view(request):
     if selected_team != 'all':
         players_queryset = players_queryset.filter(team_name=selected_team)
 
+    team_stats_players_queryset = VoleyPlayer.objects.all()
+    if selected_team != 'all':
+        team_stats_players_queryset = team_stats_players_queryset.filter(team_name=selected_team)
+    team_statistics = (
+        build_team_statistics(team_stats_players_queryset, selected_team)
+        if can_view_dashboard_filters
+        else None
+    )
+    injury_risk_summary = None
+    injury_risk_watchlist = []
+    if can_view_dashboard_filters:
+        injury_risk_summary, injury_risk_watchlist = build_injury_risk_summary(team_stats_players_queryset)
+
     if can_view_dashboard_filters:
         if selected_player_id:
             selected_player = players_queryset.filter(id=selected_player_id).first()
@@ -648,6 +1051,20 @@ def dashboard_view(request):
             selected_player = players_queryset.first()
     else:
         selected_player = profile.linked_player
+
+    if is_individual_dashboard:
+        if profile.linked_player:
+            games = upcoming_games.filter(team_name=profile.linked_player.team_name)
+        else:
+            games = upcoming_games.none()
+    elif selected_team != 'all':
+        games = upcoming_games.filter(team_name=selected_team)
+    else:
+        games = upcoming_games
+
+    manageable_game_ids = {
+        game.id for game in games if user_can_manage_game(request.user, game)
+    }
 
     if selected_player:
         dashboard_stats = {
@@ -705,6 +1122,9 @@ def dashboard_view(request):
         'player_choices': players_queryset,
         'selected_player_id': str(selected_player_id) if selected_player_id else '',
         'dashboard_stats': dashboard_stats,
+        'team_statistics': team_statistics,
+        'injury_risk_summary': injury_risk_summary,
+        'injury_risk_watchlist': injury_risk_watchlist[:3],
     })
 @login_required
 def cancel_game_view(request, game_id):
@@ -765,9 +1185,40 @@ def edit_game_view(request, game_id):
 def game_lineup_view(request, game_id):
     game = get_object_or_404(Game.objects.select_related('coach'), id=game_id)
     lineup_entries = game.lineup_entries.select_related('player')
+    can_manage_stats = user_can_manage_game(request.user, game)
+
+    if request.method == 'POST':
+        if not can_manage_stats:
+            raise PermissionDenied
+
+        for entry in lineup_entries:
+            for field_name in [
+                'match_aces',
+                'match_blocks',
+                'match_kills',
+                'match_receptions',
+                'match_digs',
+                'match_service_aces',
+            ]:
+                submitted_value = request.POST.get(f'{field_name}_{entry.id}', '0')
+                setattr(entry, field_name, int(submitted_value) if submitted_value.isdigit() else 0)
+
+            entry.save(update_fields=[
+                'match_aces',
+                'match_blocks',
+                'match_kills',
+                'match_receptions',
+                'match_digs',
+                'match_service_aces',
+            ])
+
+        messages.success(request, 'Match statistics updated successfully.')
+        return redirect('game_lineup', game_id=game.id)
+
     return render(request, 'myapp1/game_lineup.html', {
         'game': game,
         'lineup_entries': lineup_entries,
+        'can_manage_stats': can_manage_stats,
     })
 
 
@@ -823,12 +1274,15 @@ def court_visualization_view(request):
 
         lineup_entries = []
         for index, player_data in enumerate(demo_players, start=1):
+            default_x, default_y = get_default_formation_coordinates(index)
             lineup_entries.append(
                 SimpleNamespace(
                     id=index,
                     jersey_snapshot=player_data['jersey'],
                     assigned_position=player_data['position'],
                     display_order=index,
+                    formation_x=default_x,
+                    formation_y=default_y,
                     player=SimpleNamespace(
                         name=player_data['name'],
                         position=player_data['position'],
@@ -896,10 +1350,13 @@ def court_visualization_view(request):
             raise PermissionDenied
 
         game = get_manageable_game(request, request.POST.get('game_id'))
+        updated_entries = []
 
         for entry in game.lineup_entries.select_related('player'):
             assigned_position = request.POST.get(f'position_{entry.id}')
             display_order = request.POST.get(f'order_{entry.id}')
+            formation_x = request.POST.get(f'formation_x_{entry.id}')
+            formation_y = request.POST.get(f'formation_y_{entry.id}')
 
             if assigned_position:
                 entry.assigned_position = assigned_position
@@ -907,7 +1364,39 @@ def court_visualization_view(request):
             if display_order and display_order.isdigit():
                 entry.display_order = int(display_order)
 
-            entry.save(update_fields=['assigned_position', 'display_order'])
+            if formation_x and formation_x.isdigit():
+                entry.formation_x = min(max(int(formation_x), 6), 94)
+
+            if formation_y and formation_y.isdigit():
+                entry.formation_y = min(max(int(formation_y), 8), 92)
+
+            updated_entries.append({
+                'id': entry.id,
+                'name': entry.player.name,
+                'display_order': entry.display_order,
+                'formation_x': entry.formation_x,
+                'formation_y': entry.formation_y,
+            })
+
+        active_entries = sorted(updated_entries, key=lambda item: (item['display_order'], item['name']))[:6]
+        overlapping_entries = lineup_positions_overlap(active_entries)
+        if overlapping_entries:
+            first_entry, second_entry = overlapping_entries
+            messages.error(
+                request,
+                f"{first_entry['name']} overlaps with {second_entry['name']}. Move them farther apart before saving.",
+            )
+            return redirect(
+                f"{reverse('court_visualization')}?team={game.team_name}&date={game.match_date.isoformat()}"
+            )
+
+        for entry in game.lineup_entries.select_related('player'):
+            entry_data = next(item for item in updated_entries if item['id'] == entry.id)
+            entry.assigned_position = request.POST.get(f'position_{entry.id}') or entry.assigned_position
+            entry.display_order = entry_data['display_order']
+            entry.formation_x = entry_data['formation_x']
+            entry.formation_y = entry_data['formation_y']
+            entry.save(update_fields=['assigned_position', 'display_order', 'formation_x', 'formation_y'])
 
         messages.success(request, 'Lineup updated successfully.')
         return redirect(
@@ -922,6 +1411,9 @@ def court_visualization_view(request):
         lineup_entries = list(
             selected_game.lineup_entries.select_related('player').order_by('display_order', 'player__name')
         )
+        for entry in lineup_entries:
+            if not entry.formation_x or not entry.formation_y:
+                entry.formation_x, entry.formation_y = get_default_formation_coordinates(entry.display_order)
         active_starters = lineup_entries[:6]
 
     return render(request, 'myapp1/court_visualization.html', {

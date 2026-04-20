@@ -8,7 +8,7 @@
 
     <main class="inner-page-content">
         <h1 class="players-page-title">Attendance</h1>
-        <p class="players-page-subtitle">Create a session, open it, then mark each player as present or absent.</p>
+        <p class="players-page-subtitle">Create a session, open it, then record each player as present, late, excused, or absent.</p>
 
         {% if can_manage_attendance %}
         <section class="content-card">
@@ -120,21 +120,20 @@
                                     <td>{{ record.player.name }}</td>
                                     <td>{{ record.player.position }}</td>
                                     <td>
+                                        {% if can_manage_selected_session %}
                                         <div style="display: flex; gap: 18px; align-items: center; flex-wrap: wrap;">
+                                            {% for status_value, status_label in attendance_status_choices %}
                                             <label style="display: flex; align-items: center; gap: 8px;">
-                                                <input type="radio" name="attendance_{{ record.id }}" value="Present"
-                                                    {% if record.status == 'Present' %}checked{% endif %}
-                                                    {% if not can_manage_selected_session %}disabled{% endif %}>
-                                                Present
+                                                <input type="radio" name="attendance_{{ record.id }}" value="{{ status_value }}"
+                                                    {% if record.status == status_value %}checked{% endif %}
+                                                >
+                                                {{ status_label }}
                                             </label>
-
-                                            <label style="display: flex; align-items: center; gap: 8px;">
-                                                <input type="radio" name="attendance_{{ record.id }}" value="Absent"
-                                                    {% if record.status == 'Absent' %}checked{% endif %}
-                                                    {% if not can_manage_selected_session %}disabled{% endif %}>
-                                                Absent
-                                            </label>
+                                            {% endfor %}
                                         </div>
+                                        {% else %}
+                                        <span class="small-pill active-pill">{{ record.status }}</span>
+                                        {% endif %}
                                     </td>
                                 </tr>
                                 {% empty %}

@@ -86,6 +86,106 @@
             </div>
         </div>
 
+        {% if team_statistics %}
+        <section class="section-block">
+            <div class="section-title-row">
+                <h2 class="section-title">Team Trends</h2>
+                <div class="section-actions-inline">
+                    <span class="small-pill active-pill">{{ team_statistics.team_label }}</span>
+                    <a href="{% url 'export_statistics' %}?team={{ selected_team|urlencode }}" class="small-outline-btn">Export PDF</a>
+                </div>
+            </div>
+
+            <div class="stats-grid four-cols">
+                <div class="stat-box">
+                    <span class="stat-label">Total Players</span>
+                    <h3>{{ team_statistics.total_players }}</h3>
+                    <p>Roster depth in the selected group</p>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Active Players</span>
+                    <h3>{{ team_statistics.active_players }}</h3>
+                    <p>Players currently available to train and compete</p>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Average Serve %</span>
+                    <h3>{{ team_statistics.average_serve_percentage }}%</h3>
+                    <p>Serving consistency across the team</p>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Average Win Rate</span>
+                    <h3>{{ team_statistics.average_win_rate }}%</h3>
+                    <p>Overall team success trend</p>
+                </div>
+            </div>
+
+            <div class="booking-grid">
+                <div class="booking-slot yellow-slot">
+                    Team Aces
+                    <div>{{ team_statistics.total_aces }}</div>
+                </div>
+                <div class="booking-slot blue-slot">
+                    Team Blocks
+                    <div>{{ team_statistics.total_blocks }}</div>
+                </div>
+                <div class="booking-slot green-slot">
+                    Team Kills
+                    <div>{{ team_statistics.total_kills }}</div>
+                </div>
+            </div>
+
+            <div class="insights-row" style="margin-top: 18px;">
+                <div class="insight-pill">Receptions: {{ team_statistics.total_receptions }}</div>
+                <div class="insight-pill">Digs: {{ team_statistics.total_digs }}</div>
+                <div class="insight-pill">Selection: {{ team_statistics.team_label }}</div>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if injury_risk_summary %}
+        <section class="section-block">
+            <div class="section-title-row">
+                <h2 class="section-title">Injury Risk Watch</h2>
+                <span class="small-pill active-pill">{{ selected_team|default:"all"|title }}</span>
+            </div>
+
+            <div class="booking-grid">
+                <div class="booking-slot yellow-slot">
+                    High Risk
+                    <div>{{ injury_risk_summary.high }}</div>
+                </div>
+                <div class="booking-slot blue-slot">
+                    Moderate Risk
+                    <div>{{ injury_risk_summary.moderate }}</div>
+                </div>
+                <div class="booking-slot green-slot">
+                    Low Risk
+                    <div>{{ injury_risk_summary.low }}</div>
+                </div>
+            </div>
+
+            <div class="session-list" style="margin-top: 18px;">
+                {% for player in injury_risk_watchlist %}
+                <div class="session-item booking-item">
+                    <div>
+                        <strong>{{ player.name }}</strong>
+                        <p>{{ player.position }} | {{ player.team_name }}</p>
+                        <p>{{ player.risk_indicator.reason }}</p>
+                    </div>
+
+                    <a href="{% url 'player_stats' player.id %}" class="small-outline-btn {{ player.risk_indicator.accent_class }}">
+                        {{ player.risk_indicator.level }} Risk
+                    </a>
+                </div>
+                {% empty %}
+                <div class="empty-state-card">
+                    <p>No injury risk indicators available yet.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
        
     <section class="section-block">
     <div class="section-title-row">
@@ -104,7 +204,8 @@
     <div class="two-column-layout">
         {% if can_manage_games %}
         <section class="content-card">
-            <h2 class="section-title">Create Game</h2>
+            <h2 class="section-title">Create Game Record</h2>
+            <p class="players-page-subtitle">Add the next match so your schedule, lineup, and team view stay organized.</p>
 
             <form method="post" class="auth-form">
                 {% csrf_token %}
@@ -166,13 +267,13 @@
                     {{ game_form.notes.errors }}
                 </div>
 
-                <button type="submit" class="vm-btn-outline auth-btn">Create Game</button>
+                <button type="submit" class="vm-btn-outline auth-btn">Save Game Record</button>
             </form>
         </section>
         {% endif %}
 
         <section class="content-card">
-            <h2 class="section-title">Upcoming Games</h2>
+            <h2 class="section-title">Upcoming Match Records</h2>
 
             <div class="session-list">
                 {% for game in games %}
@@ -180,6 +281,9 @@
                     <div>
                         <strong>{{ game.team_name }} vs {{ game.opponent }}</strong>
                         <p>{{ game.match_date }} | {{ game.start_time|time:"H:i" }} - {{ game.end_time|time:"H:i" }}</p>
+                        {% if game.court %}
+                        <p>Court: {{ game.court }}</p>
+                        {% endif %}
                         <p>Status: {{ game.status }}</p>
                     </div>
 
@@ -204,7 +308,7 @@
                 </div>
                 {% empty %}
                 <div class="empty-state-card">
-                    <p>No upcoming games yet.</p>
+                    <p>No upcoming match records yet.</p>
                 </div>
                 {% endfor %}
             </div>

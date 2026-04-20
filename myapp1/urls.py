@@ -56,6 +56,7 @@ urlpatterns = [
     path('announcements/<int:announcement_id>/archive/', views.archive_announcement_view, name='archive_announcement'),
 
     path('dashboard/', views.dashboard_view, name='dashboard'),
+    path('dashboard/export-statistics/', views.export_statistics_view, name='export_statistics'),
     path('games/<int:game_id>/edit/', views.edit_game_view, name='edit_game'),
     path('games/<int:game_id>/cancel/', views.cancel_game_view, name='cancel_game'),
     path('games/<int:game_id>/delete/', views.delete_game_view, name='delete_game'),
@@ -63,6 +64,7 @@ urlpatterns = [
     path('court-visualization/', views.court_visualization_view, name='court_visualization'),
 
     path('player-list/', views.player_list, name='player_list'),
+    path('players/<int:player_id>/stats/', views.player_stats_view, name='player_stats'),
     path('add/', views.add_player, name='add_player'),
     path('update/<int:player_id>/', views.update_player, name='update_player'),
     path('delete/<int:player_id>/', views.delete_player, name='delete_player'),

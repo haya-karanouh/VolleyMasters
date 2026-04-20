@@ -67,15 +67,21 @@
         </form>
 
         {% if selected_game %}
+        {% if can_manage_lineup and not demo_mode %}
+        <form method="post" class="court-editor-form">
+            {% csrf_token %}
+            <input type="hidden" name="game_id" value="{{ selected_game.id }}">
+        {% endif %}
         <div class="court-layout">
             <section class="team-column">
-                <h2 class="section-title">Full Roster</h2>
+                <div class="section-title-row">
+                    <h2 class="section-title">Full Roster</h2>
+                    {% if can_manage_lineup and not demo_mode %}
+                    <span class="small-pill active-pill">Drag starters on court</span>
+                    {% endif %}
+                </div>
 
-                {% if can_manage_lineup and not demo_mode %}
-                <form method="post" class="lineup-list">
-                    {% csrf_token %}
-                    <input type="hidden" name="game_id" value="{{ selected_game.id }}">
-
+                <div class="lineup-list">
                     {% for entry in lineup_entries %}
                     <div class="lineup-card">
                         <span class="lineup-num">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
@@ -83,6 +89,9 @@
                             <strong>{{ entry.player.name }}</strong>
                             <p>{{ entry.player.position }}</p>
 
+                            {% if can_manage_lineup and not demo_mode %}
+                            <input type="hidden" name="formation_x_{{ entry.id }}" value="{{ entry.formation_x }}">
+                            <input type="hidden" name="formation_y_{{ entry.id }}" value="{{ entry.formation_y }}">
                             <div style="display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap;">
                                 <input
                                     type="number"
@@ -103,60 +112,81 @@
                                     <option value="Defensive Specialist" {% if entry.assigned_position == "Defensive Specialist" %}selected{% endif %}>Defensive Specialist</option>
                                 </select>
                             </div>
+                            {% else %}
+                            <p>{{ entry.assigned_position|default:entry.player.position }}</p>
+                            {% endif %}
                         </div>
                     </div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="court-visual-box">
+                <div class="section-title-row">
+                    <h2 class="section-title">Formation Board</h2>
+                    {% if can_manage_lineup and not demo_mode %}
+                    <span class="players-page-subtitle" style="margin: 0;">Drag the six starters to build your shape.</span>
+                    {% endif %}
+                </div>
+                {% if can_manage_lineup and not demo_mode %}
+                <p class="players-page-subtitle formation-rule-copy" data-overlap-message hidden>
+                    Starters need spacing on the court. Move overlapping players apart before saving.
+                </p>
+                {% endif %}
+
+                <div
+                    class="court-surface {% if can_manage_lineup and not demo_mode %}is-editable-court{% endif %}"
+                    data-draggable-court="{% if can_manage_lineup and not demo_mode %}true{% else %}false{% endif %}"
+                >
+                    <div class="court-label top-label">{{ selected_game.team_name }}</div>
+                    <div class="court-attack-line"></div>
+                    <div class="court-middle-line"></div>
+                    <div class="court-attack-line court-attack-line-bottom"></div>
+                    <div class="court-label bottom-label">{{ selected_game.opponent }}</div>
+
+                    {% for entry in active_starters %}
+                    <button
+                        type="button"
+                        class="court-player-dot draggable-player-dot {% if can_manage_lineup and not demo_mode %}is-draggable-player{% endif %}"
+                        data-entry-id="{{ entry.id }}"
+                        style="left: {{ entry.formation_x }}%; top: {{ entry.formation_y }}%;"
+                        aria-label="{{ entry.player.name }} on court"
+                    >
+                        <span>{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                        <small>{{ entry.player.name }}</small>
+                    </button>
                     {% endfor %}
 
-                    <div class="players-add-wrap">
-                        <button type="submit" class="vm-btn-outline">Save Lineup</button>
-                    </div>
-                </form>
-                {% else %}
-                <div class="lineup-list">
-                    {% for entry in lineup_entries %}
-                    <div class="lineup-card">
-                        <span class="lineup-num">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
-                        <div>
-                            <strong>{{ entry.player.name }}</strong>
-                            <p>{{ entry.assigned_position|default:entry.player.position }}</p>
-                        </div>
-                    </div>
+                    {% for entry in opponent_entries|slice:":6" %}
+                    <span
+                        class="court-player-dot opponent-player-dot"
+                        style="left:
+                            {% if forloop.counter == 1 %}20%
+                            {% elif forloop.counter == 2 %}50%
+                            {% elif forloop.counter == 3 %}80%
+                            {% elif forloop.counter == 4 %}20%
+                            {% elif forloop.counter == 5 %}50%
+                            {% else %}80%
+                            {% endif %};
+                            top:
+                            {% if forloop.counter <= 3 %}22%
+                            {% else %}8%
+                            {% endif %};"
+                    >
+                        <span>{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                    </span>
                     {% endfor %}
+                </div>
+
+                {% if can_manage_lineup and not demo_mode %}
+                <div class="players-add-wrap">
+                    <button type="submit" class="vm-btn-outline">Save Formation</button>
                 </div>
                 {% endif %}
             </section>
 
-            <section class="court-visual-box">
-                <div class="court-label top-label">{{ selected_game.team_name }}</div>
-
-                <div class="court-row">
-                    {% for entry in active_starters|slice:":3" %}
-                    <span class="court-player-dot">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
-                    {% endfor %}
-                </div>
-
-                <div class="court-row">
-                    {% for entry in active_starters|slice:"3:6" %}
-                    <span class="court-player-dot">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
-                    {% endfor %}
-                </div>
-
-                <div class="court-middle-line"></div>
-
-                <div class="court-label bottom-label">{{ selected_game.opponent }}</div>
-                <div class="court-row">
-                    {% for entry in opponent_entries|slice:":3" %}
-                    <span class="court-player-dot">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
-                    {% endfor %}
-                </div>
-                <div class="court-row">
-                    {% for entry in opponent_entries|slice:"3:6" %}
-                    <span class="court-player-dot">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
-                    {% endfor %}
-                </div>
-            </section>
-
             <section class="team-column">
+                <h2 class="section-title">Opponent Side</h2>
                 <div class="lineup-list">
                     {% for entry in opponent_entries %}
                     <div class="lineup-card">
@@ -174,6 +204,9 @@
                 </div>
             </section>
         </div>
+        {% if can_manage_lineup and not demo_mode %}
+        </form>
+        {% endif %}
         {% else %}
         <div class="empty-state-card">
             <p>No game found for the selected team and date.</p>
@@ -187,4 +220,114 @@
 
 {% block scripts %}
 {% include 'myapp1/includes/menu_script.html' %}
+<script>
+    (function () {
+        const court = document.querySelector('[data-draggable-court="true"]');
+        if (!court) {
+            return;
+        }
+
+        const overlapMessage = document.querySelector('[data-overlap-message]');
+        const minimumSpacing = 12;
+        const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+        const players = Array.from(document.querySelectorAll('.is-draggable-player'));
+
+        const getPlayerCoordinates = (player) => ({
+            x: Number.parseFloat(player.dataset.formationX || player.style.left || 0),
+            y: Number.parseFloat(player.dataset.formationY || player.style.top || 0),
+        });
+
+        const setPlayerCoordinates = (player, x, y) => {
+            const entryId = player.dataset.entryId;
+            const xInput = document.querySelector(`input[name="formation_x_${entryId}"]`);
+            const yInput = document.querySelector(`input[name="formation_y_${entryId}"]`);
+
+            player.dataset.formationX = x;
+            player.dataset.formationY = y;
+            player.style.left = `${x}%`;
+            player.style.top = `${y}%`;
+
+            if (xInput) {
+                xInput.value = Math.round(x);
+            }
+            if (yInput) {
+                yInput.value = Math.round(y);
+            }
+        };
+
+        const hasOverlapAtPosition = (activePlayer, x, y) => {
+            return players.some((otherPlayer) => {
+                if (otherPlayer === activePlayer) {
+                    return false;
+                }
+
+                const otherCoordinates = getPlayerCoordinates(otherPlayer);
+                const horizontalGap = x - otherCoordinates.x;
+                const verticalGap = y - otherCoordinates.y;
+                return (horizontalGap * horizontalGap) + (verticalGap * verticalGap) < (minimumSpacing * minimumSpacing);
+            });
+        };
+
+        const refreshOverlapState = () => {
+            let overlapDetected = false;
+
+            players.forEach((player) => {
+                const coordinates = getPlayerCoordinates(player);
+                const overlaps = hasOverlapAtPosition(player, coordinates.x, coordinates.y);
+                player.classList.toggle('has-overlap', overlaps);
+                if (overlaps) {
+                    overlapDetected = true;
+                }
+            });
+
+            if (overlapMessage) {
+                overlapMessage.hidden = !overlapDetected;
+            }
+        };
+
+        const updatePlayerPosition = (player, clientX, clientY) => {
+            const rect = court.getBoundingClientRect();
+            const x = clamp(((clientX - rect.left) / rect.width) * 100, 6, 94);
+            const y = clamp(((clientY - rect.top) / rect.height) * 100, 8, 92);
+            if (!hasOverlapAtPosition(player, x, y)) {
+                setPlayerCoordinates(player, x, y);
+            }
+            refreshOverlapState();
+        };
+
+        players.forEach((player) => {
+            let dragging = false;
+            let lastValidCoordinates = getPlayerCoordinates(player);
+
+            const stopDragging = () => {
+                dragging = false;
+                player.classList.remove('is-dragging-player');
+                if (hasOverlapAtPosition(player, getPlayerCoordinates(player).x, getPlayerCoordinates(player).y)) {
+                    setPlayerCoordinates(player, lastValidCoordinates.x, lastValidCoordinates.y);
+                }
+                refreshOverlapState();
+            };
+
+            player.addEventListener('pointerdown', (event) => {
+                dragging = true;
+                lastValidCoordinates = getPlayerCoordinates(player);
+                player.classList.add('is-dragging-player');
+                player.setPointerCapture(event.pointerId);
+                updatePlayerPosition(player, event.clientX, event.clientY);
+            });
+
+            player.addEventListener('pointermove', (event) => {
+                if (!dragging) {
+                    return;
+                }
+                updatePlayerPosition(player, event.clientX, event.clientY);
+            });
+
+            player.addEventListener('pointerup', stopDragging);
+            player.addEventListener('pointercancel', stopDragging);
+        });
+
+        refreshOverlapState();
+    }());
+</script>
 {% endblock %}

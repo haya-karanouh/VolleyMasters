@@ -933,6 +933,18 @@ a {
     font-weight: 700;
 }
 
+.risk-high {
+    color: #ff8b8b;
+}
+
+.risk-moderate {
+    color: #ffd36e;
+}
+
+.risk-low {
+    color: #8ae29f;
+}
+
 @media (max-width: 1280px) {
     .players-grid {
         grid-template-columns: repeat(3, minmax(240px, 1fr));
@@ -1282,24 +1294,136 @@ a {
     justify-content: flex-start;
 }
 
-.court-row {
-    display: flex;
-    justify-content: space-around;
-    margin: 30px 0;
-}
-
 .court-label {
-    text-align: center;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
     color: #F2D500;
     font-weight: 700;
-    margin-bottom: 16px;
+    margin-bottom: 0;
+    z-index: 1;
 }
 
 .court-middle-line {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 50%;
     height: 4px;
     background: rgba(255,255,255,0.85);
-    margin: 24px 0;
     border-radius: 8px;
+}
+
+.top-label {
+    top: 18px;
+}
+
+.bottom-label {
+    bottom: 18px;
+}
+
+.court-attack-line {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    top: 30%;
+    height: 2px;
+    border-top: 2px dashed rgba(255,255,255,0.35);
+}
+
+.court-attack-line-bottom {
+    top: 70%;
+}
+
+.court-editor-form {
+    margin-top: 24px;
+}
+
+.formation-rule-copy {
+    color: #ffd7d7;
+    font-weight: 600;
+    margin-bottom: 18px;
+}
+
+.court-surface {
+    position: relative;
+    min-height: 640px;
+    border-radius: 20px;
+    border: 2px solid rgba(255,255,255,0.22);
+    background:
+        radial-gradient(circle at top, rgba(242, 213, 0, 0.12), transparent 42%),
+        linear-gradient(180deg, rgba(14, 38, 82, 0.92) 0%, rgba(24, 63, 124, 0.92) 100%);
+    overflow: hidden;
+}
+
+.court-surface::before {
+    content: "";
+    position: absolute;
+    inset: 5%;
+    border: 3px solid rgba(255,255,255,0.45);
+    border-radius: 16px;
+}
+
+.is-editable-court {
+    box-shadow: inset 0 0 0 1px rgba(242, 213, 0, 0.2);
+}
+
+.court-player-dot {
+    position: absolute;
+    margin-right: 0;
+    transform: translate(-50%, -50%);
+    width: 70px;
+    height: 70px;
+    min-width: 70px;
+    flex-direction: column;
+    gap: 2px;
+    border: 2px solid rgba(23, 61, 122, 0.65);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.24);
+    z-index: 2;
+}
+
+.court-player-dot span {
+    line-height: 1;
+}
+
+.court-player-dot small {
+    max-width: 58px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.52rem;
+    line-height: 1.1;
+    text-align: center;
+}
+
+.draggable-player-dot {
+    font: inherit;
+}
+
+.is-draggable-player {
+    cursor: grab;
+    touch-action: none;
+}
+
+.is-dragging-player {
+    cursor: grabbing;
+    box-shadow: 0 16px 30px rgba(0, 0, 0, 0.32);
+    z-index: 3;
+}
+
+.court-player-dot.has-overlap {
+    border-color: #ff6b6b;
+    box-shadow: 0 0 0 4px rgba(255, 107, 107, 0.28);
+}
+
+.opponent-player-dot {
+    background: #ffffff;
+    color: #173D7A;
+    border-color: rgba(242, 213, 0, 0.55);
+}
+
+.opponent-player-dot small {
+    display: none;
 }
 
 .small-subtitle {
@@ -1350,6 +1474,16 @@ a {
 
     .booking-time-row {
         grid-template-columns: 1fr;
+    }
+
+    .court-surface {
+        min-height: 520px;
+    }
+
+    .court-player-dot {
+        width: 62px;
+        height: 62px;
+        min-width: 62px;
     }
 }
 .logged-home-section {

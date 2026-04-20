@@ -207,6 +207,14 @@ class GameLineup(models.Model):
     assigned_position = models.CharField(max_length=50)
     jersey_snapshot = models.CharField(max_length=10, blank=True)
     display_order = models.PositiveIntegerField(default=1)
+    formation_x = models.PositiveSmallIntegerField(default=50)
+    formation_y = models.PositiveSmallIntegerField(default=50)
+    match_aces = models.PositiveIntegerField(default=0)
+    match_blocks = models.PositiveIntegerField(default=0)
+    match_kills = models.PositiveIntegerField(default=0)
+    match_receptions = models.PositiveIntegerField(default=0)
+    match_digs = models.PositiveIntegerField(default=0)
+    match_service_aces = models.PositiveIntegerField(default=0)
 
     class Meta:
         ordering = ['display_order', 'player__name']

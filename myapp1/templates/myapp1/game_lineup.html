@@ -23,6 +23,60 @@
                 Time: {{ game.start_time|time:"H:i" }} - {{ game.end_time|time:"H:i" }}
             </p>
 
+            {% if can_manage_stats %}
+            <p class="players-page-subtitle">Update the recorded match numbers whenever post-game corrections are needed.</p>
+            <form method="post">
+                {% csrf_token %}
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Player</th>
+                                <th>Position</th>
+                                <th>Jersey</th>
+                                <th>Aces</th>
+                                <th>Blocks</th>
+                                <th>Kills</th>
+                                <th>Receptions</th>
+                                <th>Digs</th>
+                                <th>Service Aces</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for entry in lineup_entries %}
+                            <tr>
+                                <td>{{ forloop.counter }}</td>
+                                <td>{{ entry.player.name }}</td>
+                                <td>{{ entry.assigned_position }}</td>
+                                <td>
+                                    {% if entry.jersey_snapshot %}
+                                    #{{ entry.jersey_snapshot }}
+                                    {% else %}
+                                    --
+                                    {% endif %}
+                                </td>
+                                <td><input type="number" min="0" name="match_aces_{{ entry.id }}" value="{{ entry.match_aces }}" class="vm-input"></td>
+                                <td><input type="number" min="0" name="match_blocks_{{ entry.id }}" value="{{ entry.match_blocks }}" class="vm-input"></td>
+                                <td><input type="number" min="0" name="match_kills_{{ entry.id }}" value="{{ entry.match_kills }}" class="vm-input"></td>
+                                <td><input type="number" min="0" name="match_receptions_{{ entry.id }}" value="{{ entry.match_receptions }}" class="vm-input"></td>
+                                <td><input type="number" min="0" name="match_digs_{{ entry.id }}" value="{{ entry.match_digs }}" class="vm-input"></td>
+                                <td><input type="number" min="0" name="match_service_aces_{{ entry.id }}" value="{{ entry.match_service_aces }}" class="vm-input"></td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="10">No active players from this team are currently assigned to the lineup.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="players-add-wrap">
+                    <button type="submit" class="vm-btn-outline">Save Match Statistics</button>
+                </div>
+            </form>
+            {% else %}
             <div class="admin-table-wrap">
                 <table class="admin-table">
                     <thead>
@@ -31,6 +85,12 @@
                             <th>Player</th>
                             <th>Position</th>
                             <th>Jersey</th>
+                            <th>Aces</th>
+                            <th>Blocks</th>
+                            <th>Kills</th>
+                            <th>Receptions</th>
+                            <th>Digs</th>
+                            <th>Service Aces</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -46,15 +106,22 @@
                                 --
                                 {% endif %}
                             </td>
+                            <td>{{ entry.match_aces }}</td>
+                            <td>{{ entry.match_blocks }}</td>
+                            <td>{{ entry.match_kills }}</td>
+                            <td>{{ entry.match_receptions }}</td>
+                            <td>{{ entry.match_digs }}</td>
+                            <td>{{ entry.match_service_aces }}</td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="4">No active players from this team are currently assigned to the lineup.</td>
+                            <td colspan="10">No active players from this team are currently assigned to the lineup.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
+            {% endif %}
 
             <div class="players-add-wrap">
                 <a href="{% url 'dashboard' %}" class="vm-btn-outline">Back to Dashboard</a>

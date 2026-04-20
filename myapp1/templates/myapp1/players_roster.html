@@ -43,12 +43,27 @@
                     </div>
                 </div>
 
-                {% if request.user.is_staff %}
+                <div class="roster-divider"></div>
+
+                <div class="player-card-meta">
+                    <div class="meta-block">
+                        <span class="meta-label">Injury Risk</span>
+                        <p class="meta-value {{ player.risk_indicator.accent_class }}">{{ player.risk_indicator.level }}</p>
+                    </div>
+
+                    <div class="meta-block meta-block-right">
+                        <span class="meta-label">Why</span>
+                        <p class="meta-value">{{ player.risk_indicator.reason }}</p>
+                    </div>
+                </div>
+
                 <div class="player-card-actions">
+                    <a href="{% url 'player_stats' player.id %}" class="player-card-btn">View Stats</a>
+                    {% if request.user.is_staff %}
                     <a href="{% url 'update_player' player.id %}" class="player-card-btn">Edit</a>
                     <a href="{% url 'delete_player' player.id %}" class="player-card-btn delete-card-btn">Delete</a>
+                    {% endif %}
                 </div>
-{% endif %}
             </div>
             {% empty %}
             <div class="empty-state-card">

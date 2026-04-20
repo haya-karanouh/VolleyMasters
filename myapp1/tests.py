@@ -4,9 +4,10 @@ from django.contrib.auth.models import User
 from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from .forms import EmailAuthenticationForm, PracticeBookingForm
-from .models import Announcement, AttendanceRecord, AttendanceSession, Game, PracticeBooking, UserProfile, VoleyPlayer
+from .models import Announcement, AttendanceRecord, AttendanceSession, Game, GameLineup, PracticeBooking, UserProfile, VoleyPlayer
 
 
 class LoginTests(TestCase):
@@ -242,6 +243,72 @@ class GameEditingTests(TestCase):
         response = self.client.get(reverse('dashboard'))
 
         self.assertContains(response, reverse('edit_game', args=[self.game.id]))
+
+    def test_coach_can_edit_match_statistics(self):
+        player = VoleyPlayer.objects.create(
+            name='Omar Raad',
+            dateJoined=date(2026, 1, 10),
+            position='Setter',
+            jersey_number='5',
+            team_name='Varsity A',
+            status='Active',
+            salary='1000.00',
+            contactPerson='Coach A',
+        )
+        lineup_entry = GameLineup.objects.create(
+            game=self.game,
+            player=player,
+            assigned_position='Setter',
+            jersey_snapshot='5',
+            display_order=1,
+        )
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('game_lineup', args=[self.game.id]), {
+            f'match_aces_{lineup_entry.id}': '2',
+            f'match_blocks_{lineup_entry.id}': '3',
+            f'match_kills_{lineup_entry.id}': '7',
+            f'match_receptions_{lineup_entry.id}': '5',
+            f'match_digs_{lineup_entry.id}': '4',
+            f'match_service_aces_{lineup_entry.id}': '1',
+        })
+
+        self.assertRedirects(response, reverse('game_lineup', args=[self.game.id]))
+        lineup_entry.refresh_from_db()
+        self.assertEqual(lineup_entry.match_aces, 2)
+        self.assertEqual(lineup_entry.match_blocks, 3)
+        self.assertEqual(lineup_entry.match_kills, 7)
+        self.assertEqual(lineup_entry.match_receptions, 5)
+        self.assertEqual(lineup_entry.match_digs, 4)
+        self.assertEqual(lineup_entry.match_service_aces, 1)
+
+    def test_other_coach_cannot_edit_match_statistics(self):
+        player = VoleyPlayer.objects.create(
+            name='Mia Saleh',
+            dateJoined=date(2026, 1, 11),
+            position='Libero',
+            jersey_number='9',
+            team_name='Varsity A',
+            status='Active',
+            salary='1000.00',
+            contactPerson='Coach B',
+        )
+        lineup_entry = GameLineup.objects.create(
+            game=self.game,
+            player=player,
+            assigned_position='Libero',
+            jersey_snapshot='9',
+            display_order=1,
+        )
+        self.client.login(username='othercoach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('game_lineup', args=[self.game.id]), {
+            f'match_aces_{lineup_entry.id}': '9',
+        })
+
+        self.assertEqual(response.status_code, 403)
+        lineup_entry.refresh_from_db()
+        self.assertEqual(lineup_entry.match_aces, 0)
 
 
 class AnnouncementCreationTests(TestCase):
@@ -576,6 +643,274 @@ class DashboardAndBookingAccessTests(TestCase):
         self.assertRedirects(response, reverse('booking'))
         self.assertEqual(PracticeBooking.objects.count(), 1)
 
+    def test_booking_page_shows_recommendations_that_skip_conflicts(self):
+        today = timezone.localdate()
+        PracticeBooking.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            court='Court 1',
+            date=today,
+            start_time=time(16, 0),
+            end_time=time(18, 0),
+            purpose='Existing practice',
+        )
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('booking'))
+
+        self.assertContains(response, 'Recommended Slots')
+        self.assertNotContains(
+            response,
+            f'?team_name=Varsity+A&court=Court+1&date={today.isoformat()}&start_time=16%3A00&end_time=18%3A00&purpose=Team+practice',
+            html=False,
+        )
+
+    def test_booking_recommendation_prefills_form(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('booking'), {
+            'team_name': 'Varsity A',
+            'court': 'Court 2',
+            'date': '2026-04-20',
+            'start_time': '18:00',
+            'end_time': '20:00',
+            'purpose': 'Team practice',
+        })
+
+        self.assertContains(response, 'value="2026-04-20"')
+        self.assertContains(response, 'value="18:00"')
+        self.assertContains(response, 'value="20:00"')
+        self.assertContains(response, 'Court 2')
+
+    def test_coach_can_create_game_record_from_dashboard(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('dashboard'), {
+            'action': 'create_game',
+            'team_name': 'Varsity A',
+            'opponent': 'Byblos Waves',
+            'court': 'Court 1',
+            'match_date': '2026-04-25',
+            'start_time': '18:00',
+            'end_time': '20:00',
+            'status': 'Scheduled',
+            'notes': 'Regional league match',
+        })
+
+        self.assertRedirects(response, reverse('dashboard'))
+        game = Game.objects.get(opponent='Byblos Waves')
+        self.assertEqual(game.coach, self.coach)
+        self.assertEqual(game.team_name, 'Varsity A')
+
+    def test_dashboard_only_shows_upcoming_games(self):
+        Game.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            opponent='Yesterday Club',
+            court='Court 1',
+            match_date=date(2026, 4, 19),
+            start_time=time(18, 0),
+            end_time=time(20, 0),
+            status='Scheduled',
+        )
+        Game.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            opponent='Tomorrow Club',
+            court='Court 2',
+            match_date=date(2026, 4, 21),
+            start_time=time(18, 0),
+            end_time=time(20, 0),
+            status='Scheduled',
+        )
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('dashboard'))
+
+        self.assertContains(response, 'Tomorrow Club')
+        self.assertNotContains(response, 'Yesterday Club')
+
+    def test_player_only_sees_games_for_linked_team(self):
+        linked_player = VoleyPlayer.objects.create(
+            name='Lina Haddad',
+            dateJoined=date(2026, 1, 5),
+            position='Setter',
+            jersey_number='9',
+            team_name='Varsity A',
+            status='Active',
+            salary='900.00',
+            contactPerson='Coach',
+        )
+        player_profile = UserProfile.objects.get(user=self.player)
+        player_profile.linked_player = linked_player
+        player_profile.save(update_fields=['linked_player'])
+        Game.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            opponent='Visible Team',
+            court='Court 1',
+            match_date=date(2026, 4, 22),
+            start_time=time(17, 0),
+            end_time=time(19, 0),
+            status='Scheduled',
+        )
+        Game.objects.create(
+            coach=self.coach,
+            team_name='JV Team',
+            opponent='Hidden Team',
+            court='Court 2',
+            match_date=date(2026, 4, 22),
+            start_time=time(19, 0),
+            end_time=time(21, 0),
+            status='Scheduled',
+        )
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('dashboard'))
+
+        self.assertContains(response, 'Visible Team')
+        self.assertNotContains(response, 'Hidden Team')
+
+    def test_coach_sees_aggregated_team_statistics(self):
+        VoleyPlayer.objects.create(
+            name='Lina Haddad',
+            dateJoined=date(2026, 1, 5),
+            position='Setter',
+            jersey_number='9',
+            team_name='Varsity A',
+            status='Active',
+            salary='900.00',
+            contactPerson='Coach',
+            total_aces=10,
+            total_blocks=4,
+            serve_percentage='80.00',
+            win_rate='60.00',
+            total_kills=15,
+            total_receptions=20,
+            total_digs=18,
+            service_aces=5,
+        )
+        VoleyPlayer.objects.create(
+            name='Rami Tarek',
+            dateJoined=date(2026, 1, 8),
+            position='Middle Blocker',
+            jersey_number='12',
+            team_name='Varsity A',
+            status='Injured',
+            salary='950.00',
+            contactPerson='Coach',
+            total_aces=6,
+            total_blocks=8,
+            serve_percentage='70.00',
+            win_rate='50.00',
+            total_kills=12,
+            total_receptions=9,
+            total_digs=7,
+            service_aces=2,
+        )
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('dashboard') + '?team=Varsity%20A')
+
+        self.assertContains(response, 'Team Trends')
+        self.assertContains(response, 'Varsity A')
+        self.assertContains(response, '2')
+        self.assertContains(response, '1')
+        self.assertContains(response, '75.0%')
+        self.assertContains(response, '55.0%')
+        self.assertContains(response, '16')
+        self.assertContains(response, '12')
+        self.assertContains(response, '27')
+        self.assertContains(response, '25')
+
+    def test_player_does_not_see_aggregated_team_statistics(self):
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('dashboard'))
+
+        self.assertNotContains(response, 'Team Trends')
+
+    def test_coach_can_export_statistics_report_as_pdf(self):
+        VoleyPlayer.objects.create(
+            name='Lina Haddad',
+            dateJoined=date(2026, 1, 5),
+            position='Setter',
+            jersey_number='9',
+            team_name='Varsity A',
+            status='Active',
+            salary='900.00',
+            contactPerson='Coach',
+            total_aces=10,
+            total_blocks=4,
+            serve_percentage='80.00',
+            win_rate='60.00',
+            total_kills=15,
+            total_receptions=20,
+            total_digs=18,
+            service_aces=5,
+        )
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('export_statistics') + '?team=Varsity%20A')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertIn('attachment;', response['Content-Disposition'])
+        self.assertIn('.pdf"', response['Content-Disposition'])
+        self.assertTrue(response.content.startswith(b'%PDF'))
+
+    def test_player_cannot_export_statistics_report(self):
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('export_statistics'))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_coach_sees_injury_risk_watch_on_dashboard(self):
+        today = timezone.localdate()
+        monitored_player = VoleyPlayer.objects.create(
+            name='Rami Tarek',
+            dateJoined=date(2026, 1, 8),
+            position='Middle Blocker',
+            jersey_number='12',
+            team_name='Varsity A',
+            status='Injured',
+            salary='950.00',
+            contactPerson='Coach',
+            total_aces=6,
+            total_blocks=8,
+            serve_percentage='70.00',
+            win_rate='50.00',
+            total_kills=12,
+            total_receptions=9,
+            total_digs=7,
+            service_aces=2,
+        )
+        PracticeBooking.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            court='Court 1',
+            date=today,
+            start_time=time(16, 0),
+            end_time=time(18, 0),
+            purpose='Heavy practice',
+        )
+        session = AttendanceSession.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            session_name='Intense Session',
+            session_date=today,
+            notes='',
+        )
+        AttendanceRecord.objects.create(session=session, player=monitored_player, status='Late')
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('dashboard') + '?team=Varsity%20A')
+
+        self.assertContains(response, 'Injury Risk Watch')
+        self.assertContains(response, 'High Risk')
+        self.assertContains(response, 'Rami Tarek')
+
 
 class PasswordResetFlowTests(TestCase):
     def setUp(self):
@@ -739,3 +1074,219 @@ class AttendanceTrackingTests(TestCase):
 
         self.assertNotContains(response, 'Save Attendance')
         self.assertNotContains(response, f'attendance_{session.records.first().id}')
+
+    def test_attendance_page_shows_all_status_options(self):
+        session = AttendanceSession.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            session_name='Detailed Session',
+            session_date=date(2026, 4, 11),
+            notes='',
+        )
+        AttendanceRecord.objects.create(session=session, player=self.player_one, status='Absent')
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('attendance') + f'?session={session.id}')
+
+        self.assertContains(response, 'value="Present"')
+        self.assertContains(response, 'value="Late"')
+        self.assertContains(response, 'value="Excused"')
+        self.assertContains(response, 'value="Absent"')
+
+
+class CourtVisualizationFormationTests(TestCase):
+    def setUp(self):
+        self.coach = User.objects.create_user(
+            username='coach@example.com',
+            email='coach@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=self.coach, role='Coach')
+        self.player_one = VoleyPlayer.objects.create(
+            name='Karim Saad',
+            dateJoined=date(2026, 1, 10),
+            position='Setter',
+            jersey_number='4',
+            team_name='Varsity A',
+            status='Active',
+            salary='1000.00',
+            contactPerson='Coach A',
+        )
+        self.player_two = VoleyPlayer.objects.create(
+            name='Rami Tarek',
+            dateJoined=date(2026, 1, 12),
+            position='Outside Hitter',
+            jersey_number='8',
+            team_name='Varsity A',
+            status='Active',
+            salary='1000.00',
+            contactPerson='Coach B',
+        )
+        self.game = Game.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            opponent='Cedars Club',
+            court='Court 1',
+            match_date=date(2026, 4, 22),
+            start_time=time(18, 0),
+            end_time=time(20, 0),
+            status='Scheduled',
+        )
+        self.entry_one = GameLineup.objects.create(
+            game=self.game,
+            player=self.player_one,
+            assigned_position='Setter',
+            jersey_snapshot='4',
+            display_order=1,
+            formation_x=20,
+            formation_y=72,
+        )
+        self.entry_two = GameLineup.objects.create(
+            game=self.game,
+            player=self.player_two,
+            assigned_position='Outside Hitter',
+            jersey_snapshot='8',
+            display_order=2,
+            formation_x=50,
+            formation_y=72,
+        )
+
+    def test_coach_can_save_dragged_formation_positions(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('court_visualization'), {
+            'game_id': str(self.game.id),
+            f'order_{self.entry_one.id}': '1',
+            f'position_{self.entry_one.id}': 'Setter',
+            f'formation_x_{self.entry_one.id}': '34',
+            f'formation_y_{self.entry_one.id}': '61',
+            f'order_{self.entry_two.id}': '2',
+            f'position_{self.entry_two.id}': 'Outside Hitter',
+            f'formation_x_{self.entry_two.id}': '68',
+            f'formation_y_{self.entry_two.id}': '44',
+        })
+
+        self.assertRedirects(
+            response,
+            f"{reverse('court_visualization')}?team={self.game.team_name}&date={self.game.match_date.isoformat()}",
+        )
+        self.entry_one.refresh_from_db()
+        self.entry_two.refresh_from_db()
+        self.assertEqual(self.entry_one.formation_x, 34)
+        self.assertEqual(self.entry_one.formation_y, 61)
+        self.assertEqual(self.entry_two.formation_x, 68)
+        self.assertEqual(self.entry_two.formation_y, 44)
+
+    def test_overlapping_starters_are_rejected_when_saving_formation(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('court_visualization'), {
+            'game_id': str(self.game.id),
+            f'order_{self.entry_one.id}': '1',
+            f'position_{self.entry_one.id}': 'Setter',
+            f'formation_x_{self.entry_one.id}': '40',
+            f'formation_y_{self.entry_one.id}': '50',
+            f'order_{self.entry_two.id}': '2',
+            f'position_{self.entry_two.id}': 'Outside Hitter',
+            f'formation_x_{self.entry_two.id}': '45',
+            f'formation_y_{self.entry_two.id}': '54',
+        }, follow=True)
+
+        self.assertRedirects(
+            response,
+            f"{reverse('court_visualization')}?team={self.game.team_name}&date={self.game.match_date.isoformat()}",
+        )
+        self.entry_one.refresh_from_db()
+        self.entry_two.refresh_from_db()
+        self.assertEqual(self.entry_one.formation_x, 20)
+        self.assertEqual(self.entry_one.formation_y, 72)
+        self.assertEqual(self.entry_two.formation_x, 50)
+        self.assertEqual(self.entry_two.formation_y, 72)
+        messages = list(response.context['messages'])
+        self.assertTrue(any('overlaps with' in str(message) for message in messages))
+
+
+class PlayerStatsViewTests(TestCase):
+    def setUp(self):
+        self.coach = User.objects.create_user(
+            username='coach@example.com',
+            email='coach@example.com',
+            password='SecurePass123',
+        )
+        self.player_user = User.objects.create_user(
+            username='player@example.com',
+            email='player@example.com',
+            password='SecurePass123',
+        )
+        self.other_player_user = User.objects.create_user(
+            username='otherplayer@example.com',
+            email='otherplayer@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=self.coach, role='Coach')
+        self.player_profile = UserProfile.objects.create(user=self.player_user, role='Player')
+        UserProfile.objects.create(user=self.other_player_user, role='Player')
+        self.player = VoleyPlayer.objects.create(
+            name='Nadine Saab',
+            dateJoined=date(2026, 1, 10),
+            position='Libero',
+            jersey_number='6',
+            team_name='Varsity A',
+            status='Active',
+            salary='1000.00',
+            contactPerson='Coach A',
+            total_aces=12,
+            total_blocks=4,
+            serve_percentage='91.50',
+            win_rate='68.00',
+            total_kills=15,
+            total_receptions=42,
+            total_digs=30,
+            service_aces=8,
+        )
+        self.player_profile.linked_player = self.player
+        self.player_profile.save(update_fields=['linked_player'])
+
+    def test_coach_can_view_player_stats(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('player_stats', args=[self.player.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Nadine Saab')
+        self.assertContains(response, '42')
+        self.assertContains(response, '91.50%')
+
+    def test_linked_player_can_view_own_stats(self):
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('player_stats', args=[self.player.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Total Digs')
+
+    def test_unlinked_player_cannot_view_other_player_stats(self):
+        self.client.login(username='otherplayer@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('player_stats', args=[self.player.id]))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_player_stats_shows_injury_risk_indicator(self):
+        today = timezone.localdate()
+        self.player.status = 'Injured'
+        self.player.save(update_fields=['status'])
+        AttendanceSession.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            session_name='Recovery Session',
+            session_date=today,
+            notes='',
+        )
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('player_stats', args=[self.player.id]))
+
+        self.assertContains(response, 'Injury Risk Indicator')
+        self.assertContains(response, 'High')
+        self.assertContains(response, 'Player is already marked injured')

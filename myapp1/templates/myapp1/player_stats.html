@@ -1,0 +1,97 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}VolleyMasters - {{ player.name }} Stats{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' %}
+
+    <main class="inner-page-content">
+        <h1 class="players-page-title">{{ player.name }}</h1>
+        <p class="players-page-subtitle">Individual player statistics and performance snapshot</p>
+
+        <section class="content-card profile-summary-card">
+            <div class="profile-summary-wrap">
+                <div class="profile-summary-avatar profile-summary-fallback">
+                    {{ player.name|slice:":1"|upper }}
+                </div>
+
+                <div class="profile-summary-text">
+                    <h2 class="section-title" style="margin-bottom: 6px;">{{ player.position }}</h2>
+                    <p class="players-page-subtitle" style="margin-bottom: 8px;">
+                        {{ player.team_name }}
+                        {% if player.jersey_number %}
+                        | Jersey #{{ player.jersey_number }}
+                        {% endif %}
+                        | {{ player.status }}
+                    </p>
+                    <p>Joined on {{ player.dateJoined }}</p>
+                    <p>Contact person: {{ player.contactPerson }}</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="content-card">
+            <div class="section-title-row">
+                <h2 class="section-title">Injury Risk Indicator</h2>
+                <span class="small-pill active-pill {{ injury_risk.accent_class }}">{{ injury_risk.level }}</span>
+            </div>
+            <p class="players-page-subtitle">{{ injury_risk.reason }}</p>
+
+            <div class="insights-row">
+                <div class="insight-pill">Workload Events: {{ injury_risk.workload_events }}</div>
+                <div class="insight-pill">Recent Bookings: {{ injury_risk.recent_bookings }}</div>
+                <div class="insight-pill">Recent Games: {{ injury_risk.recent_games }}</div>
+                <div class="insight-pill">Late Sessions: {{ injury_risk.late_count }}</div>
+                <div class="insight-pill">Excused Sessions: {{ injury_risk.excused_count }}</div>
+                <div class="insight-pill">Absences: {{ injury_risk.absent_count }}</div>
+            </div>
+        </section>
+
+        <div class="stats-grid four-cols">
+            {% for label, value, caption in performance_cards %}
+            <div class="stat-box">
+                <span class="stat-label">{{ label }}</span>
+                <h3>{{ value }}</h3>
+                <p>{{ caption }}</p>
+            </div>
+            {% endfor %}
+        </div>
+
+        <section class="content-card">
+            <div class="section-title-row">
+                <h2 class="section-title">Player Snapshot</h2>
+                <span class="small-pill active-pill">{{ player.team_name }}</span>
+            </div>
+
+            <div class="booking-grid">
+                <div class="booking-slot yellow-slot">
+                    Status
+                    <div>{{ player.status }}</div>
+                </div>
+                <div class="booking-slot blue-slot">
+                    Position
+                    <div>{{ player.position }}</div>
+                </div>
+                <div class="booking-slot green-slot">
+                    Contact
+                    <div>{{ player.contactPerson }}</div>
+                </div>
+            </div>
+        </section>
+
+        <div class="player-form-actions">
+            <a href="{% url 'players_roster' %}" class="vm-btn-outline auth-btn cancel-btn">Back to Roster</a>
+            {% if can_manage_player %}
+            <a href="{% url 'update_player' player.id %}" class="vm-btn-outline auth-btn">Edit Player</a>
+            {% endif %}
+        </div>
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='players_roster' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}
