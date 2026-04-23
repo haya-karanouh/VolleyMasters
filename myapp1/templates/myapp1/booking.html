@@ -78,12 +78,15 @@
 
                 {% if booking_recommendations %}
                 <div class="section-block">
-                    <h3 class="section-title">Recommended Slots</h3>
-                    <p class="players-page-subtitle small-subtitle">Suggested openings based on court availability and current bookings.</p>
+                    <h3 class="section-title">Ranked Booking Options</h3>
+                    <p class="players-page-subtitle small-subtitle">Best available court/time slots ranked by suitability for quick selection.</p>
 
                     <div class="session-list">
                         {% for recommendation in booking_recommendations %}
-                        <div class="session-item booking-item">
+                        <div class="session-item booking-item booking-recommendation">
+                            <div class="booking-rank-badge rank-{{ recommendation.rank }}">
+                                {{ recommendation.rank_label }}
+                            </div>
                             <div>
                                 <strong>{{ recommendation.court }}</strong>
                                 <p>{{ recommendation.date }} from {{ recommendation.start_time }} to {{ recommendation.end_time }}</p>
@@ -94,7 +97,11 @@
                                 href="?team_name={{ recommendation.team_name|urlencode }}&court={{ recommendation.court|urlencode }}&date={{ recommendation.date|urlencode }}&start_time={{ recommendation.start_time|urlencode }}&end_time={{ recommendation.end_time|urlencode }}&purpose={{ recommendation.purpose|urlencode }}"
                                 class="small-outline-btn"
                             >
-                                Use Suggestion
+                                {% if recommendation.rank == 1 %}
+                                    Use Best Option
+                                {% else %}
+                                    Use Option
+                                {% endif %}
                             </a>
                         </div>
                         {% endfor %}

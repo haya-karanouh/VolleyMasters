@@ -16,3 +16,9 @@ As a coach, I want to save lineups so that formations can be reused later.
 
 Status: To Do
 
+## SCRUM-20
+
+As a coach, I want to display ranked booking options so that I can choose the best available court/time quickly.
+
+Status: In Progress
+

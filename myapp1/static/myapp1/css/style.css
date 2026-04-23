@@ -1656,3 +1656,61 @@ a {
     font-size: 14px;
     font-weight: 700;
 }
+
+/* Ranked Booking Options */
+.booking-recommendation {
+    position: relative;
+    padding-left: 80px;
+}
+
+.booking-rank-badge {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-align: center;
+    line-height: 1.2;
+    flex-shrink: 0;
+    color: white;
+}
+
+.rank-1 {
+    background: linear-gradient(135deg, #F2D500, #ffed4e);
+    color: #173D7A;
+    box-shadow: 0 4px 12px rgba(242, 213, 0, 0.4);
+}
+
+.rank-2 {
+    background: linear-gradient(135deg, #a8d5ff, #7ac3ff);
+    color: #173D7A;
+    box-shadow: 0 4px 12px rgba(122, 195, 255, 0.3);
+}
+
+.rank-3 {
+    background: linear-gradient(135deg, #a3d5a3, #8ae29f);
+    color: #173D7A;
+    box-shadow: 0 4px 12px rgba(138, 226, 159, 0.3);
+}
+
+@media (max-width: 600px) {
+    .booking-recommendation {
+        flex-direction: column;
+        align-items: flex-start;
+        padding-left: 16px;
+        padding-top: 70px;
+    }
+
+    .booking-rank-badge {
+        left: 16px;
+        top: 16px;
+        position: absolute;
+    }
+}

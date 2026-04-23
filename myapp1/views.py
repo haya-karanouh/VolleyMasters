@@ -142,6 +142,47 @@ def build_attendance_records(session):
         )
 
 
+def calculate_booking_suitability_score(candidate_date, start_time, court_name, team_name, existing_bookings):
+    """
+    Calculate a suitability score for a booking option.
+    Higher score = better option.
+    """
+    score = 0
+    
+    # Time slot scoring (16-18 is best: 30 points, 18-20: 20 points, 20-22: 10 points)
+    time_slot_scores = {'16:00': 30, '18:00': 20, '20:00': 10}
+    score += time_slot_scores.get(start_time, 5)
+    
+    # Day preference (weekdays better during season: 15 points, weekends: 10 points)
+    if candidate_date.weekday() < 5:  # Monday-Friday
+        score += 15
+    else:  # Saturday-Sunday
+        score += 10
+    
+    # Court availability (courts with fewer existing bookings: up to 15 points)
+    court_bookings_count = sum(
+        1 for booking in existing_bookings
+        if booking.court == court_name
+    )
+    if court_bookings_count == 0:
+        score += 15
+    elif court_bookings_count == 1:
+        score += 10
+    else:
+        score += max(0, 15 - (court_bookings_count * 2))
+    
+    # Team consistency (if team has other bookings nearby: 10 points)
+    if team_name:
+        team_bookings = [
+            booking for booking in existing_bookings
+            if booking.team_name == team_name and booking.court == court_name
+        ]
+        if team_bookings:
+            score += 10
+    
+    return score
+
+
 def build_booking_recommendations(team_name='', limit=3):
     available_courts = [court.name for court in Court.objects.filter(is_available=True).order_by('name')]
     if not available_courts:
@@ -181,6 +222,11 @@ def build_booking_recommendations(team_name='', limit=3):
                 if overlapping_booking:
                     continue
 
+                # Calculate suitability score
+                suitability_score = calculate_booking_suitability_score(
+                    candidate_date, start_time, court_name, team_name, existing_bookings
+                )
+
                 recommendation_reason = reason
                 if team_name:
                     same_team_recent = any(
@@ -198,11 +244,24 @@ def build_booking_recommendations(team_name='', limit=3):
                     'end_time': end_time,
                     'purpose': 'Team practice',
                     'reason': recommendation_reason,
+                    'suitability_score': suitability_score,
                 })
 
-                if len(recommendations) >= limit:
-                    return recommendations
-
+                if len(recommendations) >= limit * 2:  # Get more options before filtering
+                    break
+            if len(recommendations) >= limit * 2:
+                break
+        if len(recommendations) >= limit * 2:
+            break
+    
+    # Sort by suitability score (highest first) and add rank
+    recommendations.sort(key=lambda x: x['suitability_score'], reverse=True)
+    recommendations = recommendations[:limit]
+    
+    for index, recommendation in enumerate(recommendations, start=1):
+        recommendation['rank'] = index
+        recommendation['rank_label'] = f"{index}{'st' if index == 1 else 'nd' if index == 2 else 'rd'} Best Option"
+    
     return recommendations
 
 
