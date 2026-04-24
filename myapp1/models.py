@@ -10,8 +10,10 @@ class VoleyPlayer(models.Model):
 
     TEAM_CHOICES = [
         ('Varsity A', 'Varsity A'),
+        ('Under 18', 'Under 18'),
         ('JV Team', 'JV Team'),
         ('U17-Club', 'U17-Club'),
+        ('Development Squad', 'Development Squad'),
     ]
 
     name = models.CharField(max_length=100)

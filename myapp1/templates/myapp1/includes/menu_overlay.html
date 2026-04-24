@@ -5,7 +5,7 @@
         <a href="{% url 'dashboard' %}" class="menu-link {% if active_page == 'dashboard' %}active-menu-link{% endif %}">Dashboard</a>
         <a href="{% url 'court_visualization' %}" class="menu-link {% if active_page == 'court_visualization' %}active-menu-link{% endif %}">Court Visualization</a>
         {% if request.user.is_authenticated %}
-            {% if request.user.is_staff or request.user.profile.role == 'Coach' %}
+            {% if request.user.is_staff or request.user.profile.role == 'Coach' or request.user.profile.role == 'Parent' %}
             <a href="{% url 'players_roster' %}" class="menu-link {% if active_page == 'players_roster' %}active-menu-link{% endif %}">Teams</a>
             {% endif %}
         {% endif %}

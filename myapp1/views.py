@@ -705,13 +705,40 @@ def edit_profile_view(request):
 
 @login_required
 def players_roster_view(request):
-    if not user_is_coach(request.user):
+    profile = ensure_profile(request.user)
+    is_parent = profile.role == 'Parent'
+
+    if not user_is_coach(request.user) and not is_parent:
         return redirect('dashboard')
 
     players = VoleyPlayer.objects.all().order_by('team_name', 'name')
+    page_title = 'Players & Roster'
+    page_subtitle = 'Manage player profiles and team rosters'
+    can_manage_players = request.user.is_authenticated and user_is_coach(request.user)
+    can_view_all_player_stats = can_manage_players
+
+    if is_parent:
+        if not profile.linked_player:
+            players = VoleyPlayer.objects.none()
+            page_title = 'My Child Team Roster'
+            page_subtitle = 'Link your child to your profile to view their teammates.'
+        else:
+            players = players.filter(team_name=profile.linked_player.team_name)
+            page_title = f'{profile.linked_player.team_name} Roster'
+            page_subtitle = f"See {profile.linked_player.name}'s teammates and roles."
+
     for player in players:
         player.risk_indicator = build_player_injury_risk(player)
-    return render(request, 'myapp1/players_roster.html', {'players': players})
+        player.can_view_stats = can_view_all_player_stats or profile.linked_player_id == player.id
+
+    return render(request, 'myapp1/players_roster.html', {
+        'players': players,
+        'page_title': page_title,
+        'page_subtitle': page_subtitle,
+        'can_manage_players': can_manage_players,
+        'is_parent_roster': is_parent,
+        'linked_player': profile.linked_player,
+    })
 
 
 @login_required

@@ -7,8 +7,8 @@
     {% include 'myapp1/includes/app_topbar.html' %}
 
     <main class="players-page-content">
-        <h1 class="players-page-title">Players &amp; Roster</h1>
-        <p class="players-page-subtitle">Manage player profiles and team rosters</p>
+        <h1 class="players-page-title">{{ page_title|default:"Players & Roster" }}</h1>
+        <p class="players-page-subtitle">{{ page_subtitle|default:"Manage player profiles and team rosters" }}</p>
 
         <div class="players-grid">
             {% for player in players %}
@@ -58,8 +58,16 @@
                 </div>
 
                 <div class="player-card-actions">
-                    <a href="{% url 'player_stats' player.id %}" class="player-card-btn">View Stats</a>
-                    {% if request.user.is_staff %}
+                    {% if player.can_view_stats %}
+                    <a href="{% url 'player_stats' player.id %}" class="player-card-btn">
+                        {% if is_parent_roster and linked_player and linked_player.id == player.id %}
+                        View Child Stats
+                        {% else %}
+                        View Stats
+                        {% endif %}
+                    </a>
+                    {% endif %}
+                    {% if can_manage_players %}
                     <a href="{% url 'update_player' player.id %}" class="player-card-btn">Edit</a>
                     <a href="{% url 'delete_player' player.id %}" class="player-card-btn delete-card-btn">Delete</a>
                     {% endif %}
@@ -67,15 +75,20 @@
             </div>
             {% empty %}
             <div class="empty-state-card">
+                {% if is_parent_roster %}
+                <p>No linked child found yet.</p>
+                <p style="margin-top: 10px;">Ask an admin or coach to connect your child to your profile.</p>
+                {% else %}
                 <p>No players found yet.</p>
-                {% if request.user.is_staff %}
+                {% endif %}
+                {% if can_manage_players %}
                 <a href="{% url 'add_player' %}" class="vm-btn-outline">Add First Player</a>
                 {% endif %}
             </div>
             {% endfor %}
         </div>
 
-                {% if request.user.is_staff %}
+                {% if can_manage_players %}
             <div class="players-add-wrap">
                 <a href="{% url 'add_player' %}" class="vm-btn-outline">Add New Player</a>
             </div>

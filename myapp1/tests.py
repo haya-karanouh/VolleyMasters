@@ -1,4 +1,4 @@
-from datetime import date, time
+from datetime import date, time, timedelta
 
 from django.contrib.auth.models import User
 from django.core import mail
@@ -84,6 +84,7 @@ class LoginTests(TestCase):
 
 class PracticeBookingConflictTests(TestCase):
     def setUp(self):
+        upcoming_match_date = timezone.localdate() + timedelta(days=3)
         self.coach = User.objects.create_user(
             username='coach@example.com',
             email='coach@example.com',
@@ -142,6 +143,7 @@ class PracticeBookingConflictTests(TestCase):
 
 class GameEditingTests(TestCase):
     def setUp(self):
+        upcoming_match_date = timezone.localdate() + timedelta(days=3)
         self.coach = User.objects.create_user(
             username='coach@example.com',
             email='coach@example.com',
@@ -160,7 +162,7 @@ class GameEditingTests(TestCase):
             team_name='Varsity A',
             opponent='Beirut Falcons',
             court='Court 1',
-            match_date=date(2026, 4, 20),
+            match_date=upcoming_match_date,
             start_time=time(18, 0),
             end_time=time(20, 0),
             status='Scheduled',
@@ -309,6 +311,81 @@ class GameEditingTests(TestCase):
         self.assertEqual(response.status_code, 403)
         lineup_entry.refresh_from_db()
         self.assertEqual(lineup_entry.match_aces, 0)
+
+
+class ParentRosterTests(TestCase):
+    def setUp(self):
+        self.parent_user = User.objects.create_user(
+            username='parent@example.com',
+            email='parent@example.com',
+            password='SecurePass123',
+        )
+        self.parent_profile = UserProfile.objects.create(user=self.parent_user, role='Parent')
+        self.linked_player = VoleyPlayer.objects.create(
+            name='Maya Haddad',
+            dateJoined=date(2026, 1, 10),
+            position='Setter',
+            jersey_number='7',
+            team_name='Varsity A',
+            status='Active',
+            salary='0.00',
+            contactPerson='Parent A',
+        )
+        self.teammate = VoleyPlayer.objects.create(
+            name='Lynn Saab',
+            dateJoined=date(2026, 1, 12),
+            position='Libero',
+            jersey_number='11',
+            team_name='Varsity A',
+            status='Active',
+            salary='0.00',
+            contactPerson='Parent B',
+        )
+        self.other_team_player = VoleyPlayer.objects.create(
+            name='Nour Farah',
+            dateJoined=date(2026, 1, 14),
+            position='Middle Blocker',
+            jersey_number='4',
+            team_name='JV Team',
+            status='Active',
+            salary='0.00',
+            contactPerson='Parent C',
+        )
+        self.parent_profile.linked_player = self.linked_player
+        self.parent_profile.team_name = self.linked_player.team_name
+        self.parent_profile.save(update_fields=['linked_player', 'team_name'])
+
+    def test_parent_can_view_only_child_team_roster(self):
+        self.client.login(username='parent@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('players_roster'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Varsity A Roster')
+        self.assertContains(response, self.linked_player.name)
+        self.assertContains(response, self.teammate.name)
+        self.assertNotContains(response, self.other_team_player.name)
+
+    def test_parent_only_gets_stats_link_for_linked_child(self):
+        self.client.login(username='parent@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('players_roster'))
+
+        self.assertContains(response, reverse('player_stats', args=[self.linked_player.id]))
+        self.assertNotContains(response, reverse('player_stats', args=[self.teammate.id]))
+        self.assertNotContains(response, reverse('update_player', args=[self.linked_player.id]))
+        self.assertNotContains(response, reverse('delete_player', args=[self.linked_player.id]))
+
+    def test_parent_without_linked_child_sees_empty_roster_state(self):
+        self.parent_profile.linked_player = None
+        self.parent_profile.team_name = ''
+        self.parent_profile.save(update_fields=['linked_player', 'team_name'])
+        self.client.login(username='parent@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('players_roster'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No linked child found yet.')
 
 
 class AnnouncementCreationTests(TestCase):
