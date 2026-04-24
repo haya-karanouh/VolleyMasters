@@ -58,6 +58,19 @@
             {% endfor %}
         </div>
 
+        {% if performance_gaps %}
+        <section class="section-block">
+            <div class="section-title-row">
+                <h2 class="section-title">Performance Gaps</h2>
+            </div>
+            <div class="insights-row">
+                {% for gap in performance_gaps %}
+                <div class="insight-pill flash-error">{{ gap }}</div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
         <section class="content-card">
             <div class="section-title-row">
                 <h2 class="section-title">Player Snapshot</h2>

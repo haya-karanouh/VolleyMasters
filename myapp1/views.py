@@ -613,6 +613,20 @@ def player_stats_view(request, player_id):
         ('Serve Percentage', f'{player.serve_percentage}%', 'Serving consistency'),
         ('Win Rate', f'{player.win_rate}%', 'Match success contribution'),
     ]
+    # --- Performance Gap Detection ---
+    match_stats_qs = MatchStatistics.objects.filter(player=player)
+    team_averages = None
+    if match_stats_qs.exists():
+        team_stats = MatchStatistics.objects.filter(game__team_name=player.team_name)
+        team_averages = {
+            'points': team_stats.aggregate(avg=models.Avg('points_scored'))['avg'] or 0,
+            'assists': team_stats.aggregate(avg=models.Avg('assists'))['avg'] or 0,
+            'blocks': team_stats.aggregate(avg=models.Avg('blocks'))['avg'] or 0,
+            'aces': team_stats.aggregate(avg=models.Avg('aces'))['avg'] or 0,
+            'errors': team_stats.aggregate(avg=models.Avg('errors'))['avg'] or 0,
+        }
+    performance_gaps = get_player_performance_gaps(player, match_stats_qs, team_averages)
+    # --- End Performance Gap Detection ---
     injury_risk = build_player_injury_risk(player)
 
     return render(request, 'myapp1/player_stats.html', {
@@ -620,6 +634,7 @@ def player_stats_view(request, player_id):
         'performance_cards': performance_cards,
         'injury_risk': injury_risk,
         'can_manage_player': user_is_coach(request.user),
+        'performance_gaps': performance_gaps,
     })
 
 
@@ -1197,6 +1212,28 @@ def dashboard_view(request):
                 messages.success(request, 'Game created successfully.')
                 return redirect('dashboard')
 
+    # --- Performance Gap Detection ---
+    # Compute team averages for match statistics if available
+    team_averages = None
+    if selected_player:
+        match_stats_qs = MatchStatistics.objects.filter(player=selected_player)
+        if match_stats_qs.exists():
+            team_stats = MatchStatistics.objects.filter(game__team_name=selected_player.team_name)
+            team_averages = {
+                'points': team_stats.aggregate(avg=models.Avg('points_scored'))['avg'] or 0,
+                'assists': team_stats.aggregate(avg=models.Avg('assists'))['avg'] or 0,
+                'blocks': team_stats.aggregate(avg=models.Avg('blocks'))['avg'] or 0,
+                'aces': team_stats.aggregate(avg=models.Avg('aces'))['avg'] or 0,
+                'errors': team_stats.aggregate(avg=models.Avg('errors'))['avg'] or 0,
+            }
+        else:
+            match_stats_qs = None
+    else:
+        match_stats_qs = None
+
+    performance_gaps = get_player_performance_gaps(selected_player, match_stats_qs, team_averages) if selected_player else []
+    # --- End Performance Gap Detection ---
+
     return render(request, 'myapp1/dashboard.html', {
         'games': games,
         'game_form': game_form,
@@ -1213,6 +1250,7 @@ def dashboard_view(request):
         'team_statistics': team_statistics,
         'injury_risk_summary': injury_risk_summary,
         'injury_risk_watchlist': injury_risk_watchlist[:3],
+        'performance_gaps': performance_gaps,
     })
 @login_required
 def cancel_game_view(request, game_id):
@@ -1575,3 +1613,51 @@ def match_statistics_list_view(request):
         'selected_player': player_id,
         'selected_game': game_id,
     })
+
+
+# --- Performance Gap Detection Utilities ---
+def get_player_performance_gaps(player, match_stats_qs=None, team_averages=None):
+    """
+    Returns a list of performance gap messages for a player based on thresholds or team averages.
+    Uses both VoleyPlayer summary and MatchStatistics if available.
+    """
+    gaps = []
+    # Use match stats if available, else fallback to player summary
+    if match_stats_qs is not None and match_stats_qs.exists():
+        # Aggregate over all matches
+        total_matches = match_stats_qs.count()
+        avg_points = match_stats_qs.aggregate(avg=models.Avg('points_scored'))['avg'] or 0
+        avg_assists = match_stats_qs.aggregate(avg=models.Avg('assists'))['avg'] or 0
+        avg_blocks = match_stats_qs.aggregate(avg=models.Avg('blocks'))['avg'] or 0
+        avg_aces = match_stats_qs.aggregate(avg=models.Avg('aces'))['avg'] or 0
+        avg_errors = match_stats_qs.aggregate(avg=models.Avg('errors'))['avg'] or 0
+    else:
+        # Use summary fields
+        total_matches = None
+        avg_points = getattr(player, 'total_kills', 0)  # kills as points
+        avg_assists = 0
+        avg_blocks = getattr(player, 'total_blocks', 0)
+        avg_aces = getattr(player, 'total_aces', 0)
+        avg_errors = 0
+
+    # Use team averages if provided
+    team_points = team_averages['points'] if team_averages and 'points' in team_averages else 5
+    team_assists = team_averages['assists'] if team_averages and 'assists' in team_averages else 2
+    team_blocks = team_averages['blocks'] if team_averages and 'blocks' in team_averages else 2
+    team_aces = team_averages['aces'] if team_averages and 'aces' in team_averages else 1
+    team_errors = team_averages['errors'] if team_averages and 'errors' in team_averages else 3
+
+    # Simple thresholds/relative checks
+    if avg_points < max(2, 0.7 * team_points):
+        gaps.append('Low points scored: Consider working on attack and finishing. ')
+    if avg_assists < max(1, 0.7 * team_assists):
+        gaps.append('Low assists: Improve playmaking and support.')
+    if avg_blocks < max(1, 0.7 * team_blocks):
+        gaps.append('Low blocks: Focus on blocking drills.')
+    if avg_aces < max(0.5, 0.7 * team_aces):
+        gaps.append('Low aces: Serve practice recommended.')
+    if avg_errors > min(5, 1.5 * team_errors):
+        gaps.append('High errors: Reduce mistakes in play.')
+    return gaps
+
+# --- End Performance Gap Detection ---
