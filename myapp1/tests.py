@@ -312,6 +312,84 @@ class GameEditingTests(TestCase):
         lineup_entry.refresh_from_db()
         self.assertEqual(lineup_entry.match_aces, 0)
 
+    def test_coach_can_clear_match_statistics(self):
+        player = VoleyPlayer.objects.create(
+            name='Nadine Raad',
+            dateJoined=date(2026, 1, 15),
+            position='Outside Hitter',
+            jersey_number='13',
+            team_name='Varsity A',
+            status='Active',
+            salary='1000.00',
+            contactPerson='Coach C',
+        )
+        lineup_entry = GameLineup.objects.create(
+            game=self.game,
+            player=player,
+            assigned_position='Outside Hitter',
+            jersey_snapshot='13',
+            display_order=1,
+            match_aces=4,
+            match_blocks=3,
+            match_kills=8,
+            match_receptions=5,
+            match_digs=6,
+            match_service_aces=2,
+        )
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('game_lineup', args=[self.game.id]), {
+            'action': 'clear_stats',
+        })
+
+        self.assertRedirects(response, reverse('game_lineup', args=[self.game.id]))
+        lineup_entry.refresh_from_db()
+        self.assertEqual(lineup_entry.match_aces, 0)
+        self.assertEqual(lineup_entry.match_blocks, 0)
+        self.assertEqual(lineup_entry.match_kills, 0)
+        self.assertEqual(lineup_entry.match_receptions, 0)
+        self.assertEqual(lineup_entry.match_digs, 0)
+        self.assertEqual(lineup_entry.match_service_aces, 0)
+
+    def test_other_coach_cannot_clear_match_statistics(self):
+        player = VoleyPlayer.objects.create(
+            name='Lea Fares',
+            dateJoined=date(2026, 1, 16),
+            position='Middle Blocker',
+            jersey_number='15',
+            team_name='Varsity A',
+            status='Active',
+            salary='1000.00',
+            contactPerson='Coach D',
+        )
+        lineup_entry = GameLineup.objects.create(
+            game=self.game,
+            player=player,
+            assigned_position='Middle Blocker',
+            jersey_snapshot='15',
+            display_order=1,
+            match_aces=1,
+            match_blocks=4,
+            match_kills=5,
+            match_receptions=2,
+            match_digs=3,
+            match_service_aces=1,
+        )
+        self.client.login(username='othercoach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('game_lineup', args=[self.game.id]), {
+            'action': 'clear_stats',
+        })
+
+        self.assertEqual(response.status_code, 403)
+        lineup_entry.refresh_from_db()
+        self.assertEqual(lineup_entry.match_aces, 1)
+        self.assertEqual(lineup_entry.match_blocks, 4)
+        self.assertEqual(lineup_entry.match_kills, 5)
+        self.assertEqual(lineup_entry.match_receptions, 2)
+        self.assertEqual(lineup_entry.match_digs, 3)
+        self.assertEqual(lineup_entry.match_service_aces, 1)
+
 
 class ParentRosterTests(TestCase):
     def setUp(self):

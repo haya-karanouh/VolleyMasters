@@ -1277,28 +1277,30 @@ def game_lineup_view(request, game_id):
         if not can_manage_stats:
             raise PermissionDenied
 
+        stat_field_names = [
+            'match_aces',
+            'match_blocks',
+            'match_kills',
+            'match_receptions',
+            'match_digs',
+            'match_service_aces',
+        ]
+        action = request.POST.get('action', 'save_stats')
+
         for entry in lineup_entries:
-            for field_name in [
-                'match_aces',
-                'match_blocks',
-                'match_kills',
-                'match_receptions',
-                'match_digs',
-                'match_service_aces',
-            ]:
-                submitted_value = request.POST.get(f'{field_name}_{entry.id}', '0')
-                setattr(entry, field_name, int(submitted_value) if submitted_value.isdigit() else 0)
+            for field_name in stat_field_names:
+                if action == 'clear_stats':
+                    setattr(entry, field_name, 0)
+                else:
+                    submitted_value = request.POST.get(f'{field_name}_{entry.id}', '0')
+                    setattr(entry, field_name, int(submitted_value) if submitted_value.isdigit() else 0)
 
-            entry.save(update_fields=[
-                'match_aces',
-                'match_blocks',
-                'match_kills',
-                'match_receptions',
-                'match_digs',
-                'match_service_aces',
-            ])
+            entry.save(update_fields=stat_field_names)
 
-        messages.success(request, 'Match statistics updated successfully.')
+        if action == 'clear_stats':
+            messages.success(request, 'Match statistics cleared successfully.')
+        else:
+            messages.success(request, 'Match statistics updated successfully.')
         return redirect('game_lineup', game_id=game.id)
 
     return render(request, 'myapp1/game_lineup.html', {
