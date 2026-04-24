@@ -7,6 +7,7 @@ from .models import (
     AttendanceSession,
     Court,
     Game,
+    MatchStatistics,
     PracticeBooking,
     Team,
     UserProfile,
@@ -428,3 +429,47 @@ class VoleyPlayerForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['team_name'].choices = get_team_choices()
         self.fields['dateJoined'].input_formats = ['%Y-%m-%d']
+
+
+class MatchStatisticsForm(forms.ModelForm):
+    """Form for creating and editing match statistics."""
+    
+    class Meta:
+        model = MatchStatistics
+        fields = ['player', 'game', 'points_scored', 'assists', 'blocks', 'aces', 'errors']
+        widgets = {
+            'player': forms.Select(attrs={'class': 'vm-input'}),
+            'game': forms.Select(attrs={'class': 'vm-input'}),
+            'points_scored': forms.NumberInput(attrs={
+                'class': 'vm-input',
+                'min': '0',
+                'placeholder': '0'
+            }),
+            'assists': forms.NumberInput(attrs={
+                'class': 'vm-input',
+                'min': '0',
+                'placeholder': '0'
+            }),
+            'blocks': forms.NumberInput(attrs={
+                'class': 'vm-input',
+                'min': '0',
+                'placeholder': '0'
+            }),
+            'aces': forms.NumberInput(attrs={
+                'class': 'vm-input',
+                'min': '0',
+                'placeholder': '0'
+            }),
+            'errors': forms.NumberInput(attrs={
+                'class': 'vm-input',
+                'min': '0',
+                'placeholder': '0'
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Order players by name
+        self.fields['player'].queryset = VoleyPlayer.objects.all().order_by('name')
+        # Order games by date (most recent first)
+        self.fields['game'].queryset = Game.objects.all().order_by('-match_date', '-start_time')

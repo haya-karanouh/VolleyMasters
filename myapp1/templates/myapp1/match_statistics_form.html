@@ -1,0 +1,76 @@
+{% extends 'myapp1/base.html' %}
+{% load static %}
+
+{% block title %}{{ title|default:"Add Match Statistics" }} - VolleyMasters{% endblock %}
+
+{% block body %}
+<div class="auth-page">
+    <div class="auth-box form-box-wide">
+        <div class="auth-logo-panel">
+            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="auth-logo">
+        </div>
+
+        <div class="auth-form-panel">
+            <h1 class="auth-title left-title">{{ title|default:"Add Match Statistics" }}</h1>
+            <p class="auth-subtitle left-subtitle">Record player performance for a specific match</p>
+
+            <form method="post" class="auth-form player-form-custom">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="form-errors">
+                    {{ form.non_field_errors }}
+                </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="{{ form.player.id_for_label }}">Player</label>
+                    {{ form.player }}
+                    {{ form.player.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.game.id_for_label }}">Game/Match</label>
+                    {{ form.game }}
+                    {{ form.game.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.points_scored.id_for_label }}">Points Scored</label>
+                    {{ form.points_scored }}
+                    {{ form.points_scored.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.assists.id_for_label }}">Assists</label>
+                    {{ form.assists }}
+                    {{ form.assists.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.blocks.id_for_label }}">Blocks</label>
+                    {{ form.blocks }}
+                    {{ form.blocks.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.aces.id_for_label }}">Aces</label>
+                    {{ form.aces }}
+                    {{ form.aces.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.errors.id_for_label }}">Errors</label>
+                    {{ form.errors }}
+                    {{ form.errors.errors }}
+                </div>
+
+                <div class="player-form-actions">
+                    <button type="submit" class="vm-btn-outline auth-btn save-btn">Save Statistics</button>
+                    <a href="{% url 'match_statistics_list' %}" class="vm-btn-outline auth-btn cancel-btn">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

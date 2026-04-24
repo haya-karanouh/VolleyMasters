@@ -21,6 +21,7 @@ from .models import (
     Court,
     Game,
     GameLineup,
+    MatchStatistics,
     PracticeBooking,
     Team,
     UserProfile,
@@ -32,6 +33,7 @@ from .forms import (
     CourtForm,
     EmailAuthenticationForm,
     GameForm,
+    MatchStatisticsForm,
     PracticeBookingForm,
     ProfileUpdateForm,
     SignUpForm,
@@ -1516,4 +1518,60 @@ def court_visualization_view(request):
         'active_starters': active_starters,
         'demo_mode': demo_mode,
         'opponent_entries': opponent_entries,
+    })
+
+
+@login_required
+def match_statistics_view(request):
+    """View to create or edit match statistics for a player."""
+    if not user_is_coach(request.user):
+        raise PermissionDenied
+
+    stats_id = request.GET.get('id')
+    stats_obj = None
+    if stats_id:
+        stats_obj = get_object_or_404(MatchStatistics, id=stats_id)
+
+    if request.method == 'POST':
+        form = MatchStatisticsForm(request.POST, instance=stats_obj)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Match statistics saved successfully.')
+            return redirect('match_statistics_list')
+    else:
+        form = MatchStatisticsForm(instance=stats_obj)
+
+    return render(request, 'myapp1/match_statistics_form.html', {
+        'form': form,
+        'stats_obj': stats_obj,
+    })
+
+
+@login_required
+def match_statistics_list_view(request):
+    """View to list all match statistics."""
+    if not user_is_coach(request.user):
+        raise PermissionDenied
+
+    # Filter by player or game if specified
+    player_id = request.GET.get('player')
+    game_id = request.GET.get('game')
+
+    stats_queryset = MatchStatistics.objects.select_related('player', 'game')
+
+    if player_id:
+        stats_queryset = stats_queryset.filter(player_id=player_id)
+    if game_id:
+        stats_queryset = stats_queryset.filter(game_id=game_id)
+
+    # Get filter options
+    players = VoleyPlayer.objects.all().order_by('name')
+    games = Game.objects.all().order_by('-match_date', '-start_time')
+
+    return render(request, 'myapp1/match_statistics_list.html', {
+        'stats_list': stats_queryset,
+        'players': players,
+        'games': games,
+        'selected_player': player_id,
+        'selected_game': game_id,
     })

@@ -224,3 +224,31 @@ class GameLineup(models.Model):
 
     def __str__(self):
         return f"{self.game} - {self.player.name}"
+
+
+class MatchStatistics(models.Model):
+    """Model for recording detailed match statistics for players."""
+    player = models.ForeignKey(
+        VoleyPlayer,
+        on_delete=models.CASCADE,
+        related_name='match_statistics'
+    )
+    game = models.ForeignKey(
+        Game,
+        on_delete=models.CASCADE,
+        related_name='player_statistics'
+    )
+    points_scored = models.PositiveIntegerField(default=0)
+    assists = models.PositiveIntegerField(default=0)
+    blocks = models.PositiveIntegerField(default=0)
+    aces = models.PositiveIntegerField(default=0)
+    errors = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-game__match_date', 'player__name']
+        unique_together = ('player', 'game')
+
+    def __str__(self):
+        return f"{self.player.name} - {self.game} ({self.points_scored} pts)"

@@ -1,0 +1,98 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}VolleyMasters - Match Statistics{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' %}
+
+    <main class="inner-page-content">
+        <h1 class="players-page-title">Match Statistics</h1>
+        <p class="players-page-subtitle">Record and view player performance for each match.</p>
+
+        <section class="content-card">
+            <div class="announcement-heading-row">
+                <h2 class="section-title">Filter Statistics</h2>
+            </div>
+
+            <form method="get" class="auth-form">
+                {% csrf_token %}
+
+                <div class="form-group">
+                    <label for="player-filter">Player</label>
+                    <select name="player" id="player-filter" class="vm-input">
+                        <option value="">All Players</option>
+                        {% for player in players %}
+                        <option value="{{ player.id }}" {% if selected_player == player.id|stringformat:"s" %}selected{% endif %}>
+                            {{ player.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="game-filter">Game</label>
+                    <select name="game" id="game-filter" class="vm-input">
+                        <option value="">All Games</option>
+                        {% for game in games %}
+                        <option value="{{ game.id }}" {% if selected_game == game.id|stringformat:"s" %}selected{% endif %}>
+                            {{ game.team_name }} vs {{ game.opponent }} - {{ game.match_date }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="player-form-actions">
+                    <button type="submit" class="vm-btn-outline auth-btn save-btn">Apply Filters</button>
+                    <a href="{% url 'match_statistics' %}" class="vm-btn-outline auth-btn">Add New Statistics</a>
+                </div>
+            </form>
+        </section>
+
+        <section class="content-card">
+            <div class="announcement-heading-row">
+                <h2 class="section-title">Statistics Records</h2>
+            </div>
+
+            {% if stats_list %}
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Player</th>
+                            <th>Game</th>
+                            <th>Points</th>
+                            <th>Assists</th>
+                            <th>Blocks</th>
+                            <th>Aces</th>
+                            <th>Errors</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for stats in stats_list %}
+                        <tr>
+                            <td>{{ stats.player.name }}</td>
+                            <td>{{ stats.game.team_name }} vs {{ stats.game.opponent }}<br><small>{{ stats.game.match_date }}</small></td>
+                            <td>{{ stats.points_scored }}</td>
+                            <td>{{ stats.assists }}</td>
+                            <td>{{ stats.blocks }}</td>
+                            <td>{{ stats.aces }}</td>
+                            <td>{{ stats.errors }}</td>
+                            <td>
+                                <a href="{% url 'match_statistics' %}?id={{ stats.id }}" class="small-outline-btn">Edit</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state-card">
+                <p>No match statistics recorded yet. Click "Add New Statistics" to create one.</p>
+            </div>
+            {% endif %}
+        </section>
+    </main>
+</div>
+{% endblock %}

@@ -68,4 +68,7 @@ urlpatterns = [
     path('add/', views.add_player, name='add_player'),
     path('update/<int:player_id>/', views.update_player, name='update_player'),
     path('delete/<int:player_id>/', views.delete_player, name='delete_player'),
+
+    path('match-statistics/', views.match_statistics_view, name='match_statistics'),
+    path('match-statistics/list/', views.match_statistics_list_view, name='match_statistics_list'),
 ]
