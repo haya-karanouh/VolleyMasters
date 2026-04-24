@@ -8,11 +8,41 @@
 
     <main class="inner-page-content">
         <h1 class="players-page-title">Attendance</h1>
-        <p class="players-page-subtitle">Create a session, open it, then record each player as present, late, excused, or absent.</p>
+        <p class="players-page-subtitle">Create a training session or game day, then mark each player as present, late, excused, or absent for that specific date.</p>
+
+        <section class="section-block">
+            <div class="section-title-row">
+                <h2 class="section-title">Attendance Metrics</h2>
+                <span class="small-pill active-pill">Last 8 Sessions</span>
+            </div>
+
+            <div class="stats-grid four-cols">
+                <div class="stat-box">
+                    <span class="stat-label">Tracked Sessions</span>
+                    <h3>{{ stats.total_sessions }}</h3>
+                    <p>Recent sessions included in the summary</p>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Average Attendance</span>
+                    <h3>{{ stats.average_attendance }}%</h3>
+                    <p>Present and late players counted as attended</p>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Late Check-Ins</span>
+                    <h3>{{ stats.late_total }}</h3>
+                    <p>Total late arrivals across recent sessions</p>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Excused Absences</span>
+                    <h3>{{ stats.excused_total }}</h3>
+                    <p>Players marked excused in the summary window</p>
+                </div>
+            </div>
+        </section>
 
         {% if can_manage_attendance %}
         <section class="content-card">
-            <h2 class="section-title">Create Session</h2>
+            <h2 class="section-title">Create Attendance Day</h2>
 
             <form method="post" class="auth-form attendance-form">
                 {% csrf_token %}
@@ -98,6 +128,10 @@
                 <p class="players-page-subtitle attendance-session-meta">
                     {{ selected_session.session_name }} on {{ selected_session.session_date }}
                     {% if selected_session.notes %}| {{ selected_session.notes }}{% endif %}
+                </p>
+
+                <p class="players-page-subtitle" style="margin-bottom: 18px;">
+                    Mark attendance for the selected team on this specific training or game day.
                 </p>
 
                 <form method="post" class="attendance-mark-form">

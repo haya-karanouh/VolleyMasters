@@ -144,6 +144,12 @@ def build_attendance_records(session):
         )
 
 
+def ensure_attendance_records(session):
+    if session.records.exists():
+        return
+    build_attendance_records(session)
+
+
 def calculate_booking_suitability_score(candidate_date, start_time, court_name, team_name, existing_bookings):
     """
     Calculate a suitability score for a booking option.
@@ -881,8 +887,10 @@ def attendance_view(request):
             AttendanceSession.objects.prefetch_related('records__player'),
             id=selected_session_id,
         )
+        ensure_attendance_records(selected_session)
     elif sessions:
         selected_session = sessions[0]
+        ensure_attendance_records(selected_session)
 
     if request.method == 'POST':
         action = request.POST.get('action')
@@ -904,6 +912,7 @@ def attendance_view(request):
             if not user_can_manage_attendance_session(request.user, session):
                 raise PermissionDenied
 
+            ensure_attendance_records(session)
             valid_statuses = {choice[0] for choice in AttendanceRecord.STATUS_CHOICES}
             with transaction.atomic():
                 for record in session.records.all():

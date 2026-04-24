@@ -325,13 +325,13 @@ class AttendanceSessionForm(forms.ModelForm):
         widgets = {
             'session_name': forms.TextInput(attrs={
                 'class': 'vm-input',
-                'placeholder': 'Morning Practice',
+                'placeholder': 'Morning Practice or Match Day',
             }),
             'session_date': forms.DateInput(attrs={'class': 'vm-input', 'type': 'date'}),
             'notes': forms.Textarea(attrs={
                 'class': 'vm-input',
                 'rows': 3,
-                'placeholder': 'Optional attendance notes...',
+                'placeholder': 'Optional attendance notes for training or game day...',
             }),
         }
 

@@ -1248,6 +1248,45 @@ class AttendanceTrackingTests(TestCase):
         self.assertContains(response, 'value="Excused"')
         self.assertContains(response, 'value="Absent"')
 
+    def test_attendance_page_displays_computed_metrics(self):
+        session = AttendanceSession.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            session_name='Metrics Session',
+            session_date=date(2026, 4, 11),
+            notes='',
+        )
+        AttendanceRecord.objects.create(session=session, player=self.player_one, status='Present')
+        AttendanceRecord.objects.create(session=session, player=self.player_two, status='Late')
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('attendance') + f'?session={session.id}')
+
+        self.assertContains(response, 'Attendance Metrics')
+        self.assertContains(response, 'Tracked Sessions')
+        self.assertContains(response, '1')
+        self.assertContains(response, 'Average Attendance')
+        self.assertContains(response, '100%')
+        self.assertContains(response, 'Late Check-Ins')
+        self.assertContains(response, 'Excused Absences')
+
+    def test_selected_session_with_no_records_is_backfilled_from_team_roster(self):
+        session = AttendanceSession.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            session_name='Game Day Attendance',
+            session_date=date(2026, 4, 12),
+            notes='Pre-match roll call',
+        )
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('attendance') + f'?session={session.id}')
+
+        session.refresh_from_db()
+        self.assertEqual(session.records.count(), 2)
+        self.assertContains(response, self.player_one.name)
+        self.assertContains(response, self.player_two.name)
+
 
 class CourtVisualizationFormationTests(TestCase):
     def setUp(self):
