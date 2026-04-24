@@ -11,6 +11,11 @@
         {% endif %}
         {% if request.user.is_authenticated %}
             {% if request.user.is_staff or request.user.profile.role == 'Coach' %}
+            <a href="{% url 'smarttrain' %}" class="menu-link {% if active_page == 'smarttrain' %}active-menu-link{% endif %}">SmartTrain</a>
+            {% endif %}
+        {% endif %}
+        {% if request.user.is_authenticated %}
+            {% if request.user.is_staff or request.user.profile.role == 'Coach' %}
             <a href="{% url 'booking' %}" class="menu-link {% if active_page == 'booking' %}active-menu-link{% endif %}">Booking</a>
             {% else %}
             <a href="{% url 'booking' %}" class="menu-link {% if active_page == 'booking' %}active-menu-link{% endif %}">Practice Schedule</a>

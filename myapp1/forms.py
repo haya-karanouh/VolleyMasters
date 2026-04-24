@@ -9,6 +9,7 @@ from .models import (
     Game,
     MatchStatistics,
     PracticeBooking,
+    SmartTrainPlan,
     Team,
     UserProfile,
     VoleyPlayer,
@@ -475,7 +476,6 @@ class MatchStatisticsForm(forms.ModelForm):
         # Order games by date (most recent first)
         self.fields['game'].queryset = Game.objects.all().order_by('-match_date', '-start_time')
 
-
 class DrillForm(forms.ModelForm):
     class Meta:
         model = Drill
@@ -486,5 +486,18 @@ class DrillForm(forms.ModelForm):
                 'class': 'vm-input',
                 'rows': 6,
                 'placeholder': 'Describe the drill, steps, and goals...',
+            }),
+        }
+
+
+class SmartTrainPlanForm(forms.ModelForm):
+    class Meta:
+        model = SmartTrainPlan
+        fields = ['saved_plan']
+        widgets = {
+            'saved_plan': forms.Textarea(attrs={
+                'class': 'vm-input',
+                'rows': 16,
+                'placeholder': 'Adjust the generated SmartTrain plan before saving...',
             }),
         }

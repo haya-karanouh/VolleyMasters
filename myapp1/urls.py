@@ -62,6 +62,7 @@ urlpatterns = [
     path('games/<int:game_id>/delete/', views.delete_game_view, name='delete_game'),
     path('games/<int:game_id>/lineup/', views.game_lineup_view, name='game_lineup'),
     path('court-visualization/', views.court_visualization_view, name='court_visualization'),
+    path('smarttrain/', views.smarttrain_view, name='smarttrain'),
 
     path('player-list/', views.player_list, name='player_list'),
     path('players/<int:player_id>/stats/', views.player_stats_view, name='player_stats'),

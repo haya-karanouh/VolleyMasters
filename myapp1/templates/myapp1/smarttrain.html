@@ -1,0 +1,218 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}VolleyMasters - SmartTrain{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' %}
+
+    <main class="inner-page-content">
+        <h1 class="players-page-title">SmartTrain</h1>
+        <p class="players-page-subtitle">Analyze attendance and performance data, then generate a coach-editable improvement plan for each player.</p>
+
+        <section class="content-card">
+            <div class="section-title-row">
+                <h2 class="section-title">Coach Filters</h2>
+                <span class="small-pill active-pill">SmartTrain Analysis</span>
+            </div>
+
+            <form method="get" class="dashboard-filters">
+                <select name="team" class="role-select" onchange="this.form.submit()">
+                    {% for value, label in team_choices %}
+                    <option value="{{ value }}" {% if selected_team == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+
+                <select name="player" class="role-select">
+                    {% for player in players %}
+                    <option value="{{ player.id }}" {% if selected_player_id == player.id|stringformat:"s" %}selected{% endif %}>{{ player.name }}</option>
+                    {% endfor %}
+                </select>
+
+                <button type="submit" name="generate" value="1" class="vm-btn-outline auth-btn save-btn">
+                    Generate
+                </button>
+            </form>
+
+            <p class="players-page-subtitle" style="margin-top: 12px;">
+                Pick the team and player, then press Generate to analyze recent attendance and performance form.
+            </p>
+        </section>
+
+        {% if analysis_generated and selected_player %}
+        <section class="content-card profile-summary-card">
+            <div class="profile-summary-wrap">
+                <div class="profile-summary-avatar profile-summary-fallback">
+                    {{ selected_player.name|slice:":1"|upper }}
+                </div>
+
+                <div class="profile-summary-text">
+                    <h2 class="section-title" style="margin-bottom: 6px;">{{ selected_player.name }}</h2>
+                    <p class="players-page-subtitle" style="margin-bottom: 8px;">
+                        {{ selected_player.team_name }} • {{ selected_player.position }}
+                        {% if selected_player.jersey_number %}
+                        • Jersey #{{ selected_player.jersey_number }}
+                        {% endif %}
+                    </p>
+                    <p>SmartTrain uses the player’s recent attendance and performance form to generate a strategic plan that coaches can edit and save.</p>
+                </div>
+            </div>
+        </section>
+
+        <div class="two-column-layout">
+            <section class="content-card">
+                <div class="section-title-row">
+                    <h2 class="section-title">Attendance Consistency</h2>
+                    <span class="small-pill active-pill">{{ attendance_analysis.consistency_label }}</span>
+                </div>
+
+                <p class="players-page-subtitle">{{ attendance_analysis.window_label }}</p>
+
+                <div class="stats-grid four-cols">
+                    <div class="stat-box">
+                        <span class="stat-label">Consistency</span>
+                        <h3>{{ attendance_analysis.consistency_rate }}%</h3>
+                        <p>Present and late days counted as attended</p>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Tracked Days</span>
+                        <h3>{{ attendance_analysis.tracked_days }}</h3>
+                        <p>Attendance records available for this player</p>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Late</span>
+                        <h3>{{ attendance_analysis.late_count }}</h3>
+                        <p>Sessions that started without a full warm-up window</p>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Absent</span>
+                        <h3>{{ attendance_analysis.absent_count }}</h3>
+                        <p>Missed sessions reducing repetition volume</p>
+                    </div>
+                </div>
+
+                <p class="players-page-subtitle" style="margin-top: 18px;">{{ attendance_analysis.summary }}</p>
+
+                <div class="insights-row" style="margin-top: 18px;">
+                    {% for focus_point in attendance_analysis.focus_points %}
+                    <div class="insight-pill">{{ focus_point }}</div>
+                    {% endfor %}
+                </div>
+
+                {% if attendance_analysis.recent_days %}
+                <div class="session-list" style="margin-top: 18px;">
+                    {% for recent_day in attendance_analysis.recent_days %}
+                    <div class="session-item booking-item">
+                        <div>
+                            <strong>Recent Attendance</strong>
+                            <p>{{ recent_day }}</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="booking-grid" style="margin-top: 18px;">
+                    <div class="booking-slot yellow-slot">
+                        Team Consistency
+                        <div>{{ attendance_overview.team_consistency }}%</div>
+                    </div>
+                    <div class="booking-slot blue-slot">
+                        Tracked Players
+                        <div>{{ attendance_overview.tracked_players }}</div>
+                    </div>
+                    <div class="booking-slot green-slot">
+                        At-Risk Players
+                        <div>{{ attendance_overview.at_risk_players }}</div>
+                    </div>
+                </div>
+
+                <p class="players-page-subtitle" style="margin-top: 14px;">{{ attendance_overview.window_label }}</p>
+            </section>
+
+            <section class="content-card">
+                <div class="section-title-row">
+                    <h2 class="section-title">Performance Weaknesses</h2>
+                    <span class="small-pill active-pill">{{ performance_analysis.data_source }}</span>
+                </div>
+
+                <p class="players-page-subtitle">{{ performance_analysis.summary }}</p>
+                <p class="players-page-subtitle" style="margin-top: 10px;">{{ performance_analysis.window_label }}</p>
+
+                <div class="session-list" style="margin-top: 18px;">
+                    {% for weakness in performance_analysis.weaknesses %}
+                    <div class="session-item booking-item">
+                        <div>
+                            <strong>{{ weakness.title }}</strong>
+                            <p>Current: {{ weakness.current }} | Benchmark: {{ weakness.benchmark }}</p>
+                            <p>{{ weakness.recommendation }}</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="insights-row" style="margin-top: 18px;">
+                    <div class="insight-pill">Serve Avg: {{ performance_analysis.team_averages.serve }}%</div>
+                    <div class="insight-pill">Kills Avg: {{ performance_analysis.team_averages.kills }}</div>
+                    <div class="insight-pill">Blocks Avg: {{ performance_analysis.team_averages.blocks }}</div>
+                    <div class="insight-pill">Receptions Avg: {{ performance_analysis.team_averages.receptions }}</div>
+                    <div class="insight-pill">Digs Avg: {{ performance_analysis.team_averages.digs }}</div>
+                </div>
+            </section>
+        </div>
+
+        <section class="content-card">
+            <div class="section-title-row">
+                <h2 class="section-title">Individual SmartTrain Plan</h2>
+                {% if saved_plan_record %}
+                <span class="small-pill active-pill">Saved {{ saved_plan_record.updated_at|date:"M j, Y H:i" }}</span>
+                {% else %}
+                <span class="small-pill active-pill">Generated Plan</span>
+                {% endif %}
+            </div>
+
+            <p class="players-page-subtitle">This plan is generated from the attendance and performance analysis above. Coaches can modify it before saving.</p>
+
+            <form method="post" class="auth-form">
+                {% csrf_token %}
+                <input type="hidden" name="team" value="{{ selected_team }}">
+                <input type="hidden" name="player" value="{{ selected_player.id }}">
+
+                {% if plan_form.non_field_errors %}
+                <div class="form-errors">{{ plan_form.non_field_errors }}</div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="{{ plan_form.saved_plan.id_for_label }}">Coach-Editable Plan</label>
+                    {{ plan_form.saved_plan }}
+                    {{ plan_form.saved_plan.errors }}
+                </div>
+
+                <div class="player-form-actions">
+                    <button type="submit" class="vm-btn-outline auth-btn save-btn">Save Modified Plan</button>
+                </div>
+            </form>
+
+            <div class="section-block">
+                <h3 class="section-title">Latest Generated Baseline</h3>
+                <pre style="white-space: pre-wrap; font-family: inherit; margin: 0;">{{ generated_plan }}</pre>
+            </div>
+        </section>
+        {% elif players %}
+        <div class="empty-state-card">
+            <p>Select the player above, then press Generate to open the SmartTrain insights and editable plan.</p>
+        </div>
+        {% else %}
+        <div class="empty-state-card">
+            <p>No player found for the selected team yet.</p>
+        </div>
+        {% endif %}
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='smarttrain' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}

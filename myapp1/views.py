@@ -4,10 +4,10 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
+from django.db import models, transaction
 from django.http import HttpResponse
 from django.urls import reverse
-from datetime import timedelta
+from datetime import datetime, timedelta
 from django.utils.http import url_has_allowed_host_and_scheme
 from types import SimpleNamespace
 from django.utils import timezone
@@ -23,6 +23,7 @@ from .models import (
     GameLineup,
     MatchStatistics,
     PracticeBooking,
+    SmartTrainPlan,
     Team,
     UserProfile,
     VoleyPlayer,
@@ -37,6 +38,7 @@ from .forms import (
     PracticeBookingForm,
     ProfileUpdateForm,
     SignUpForm,
+    SmartTrainPlanForm,
     TeamForm,
     UserUpdateForm,
     VoleyPlayerForm,
@@ -149,6 +151,68 @@ def ensure_attendance_records(session):
     if session.records.exists():
         return
     build_attendance_records(session)
+
+
+def get_attendance_date_choices(selected_team=''):
+    attendance_dates = AttendanceSession.objects.all()
+    booking_dates = PracticeBooking.objects.all()
+    game_dates = Game.objects.all()
+
+    if selected_team:
+        attendance_dates = attendance_dates.filter(team_name=selected_team)
+        booking_dates = booking_dates.filter(team_name=selected_team)
+        game_dates = game_dates.filter(team_name=selected_team)
+
+    all_dates = {
+        *attendance_dates.values_list('session_date', flat=True),
+        *booking_dates.values_list('date', flat=True),
+        *game_dates.values_list('match_date', flat=True),
+    }
+    return sorted(all_dates, reverse=True)
+
+
+def build_attendance_session_defaults(team_name, selected_date):
+    game = Game.objects.filter(team_name=team_name, match_date=selected_date).order_by('start_time').first()
+    if game:
+        return {
+            'session_name': f'Game Day vs {game.opponent}',
+            'notes': f'Attendance created from scheduled game at {game.start_time.strftime("%H:%M")}.',
+        }
+
+    booking = PracticeBooking.objects.filter(team_name=team_name, date=selected_date).order_by('start_time').first()
+    if booking:
+        return {
+            'session_name': booking.purpose or f'{team_name} Practice',
+            'notes': f'Attendance created from practice booking on {booking.court}.',
+        }
+
+    return {
+        'session_name': f'{team_name} Attendance Day',
+        'notes': 'Attendance created from the attendance planner.',
+    }
+
+
+def get_or_create_attendance_session_for_team_date(user, team_name, selected_date):
+    session = AttendanceSession.objects.filter(
+        team_name=team_name,
+        session_date=selected_date,
+    ).order_by('-created_at').first()
+    if session:
+        ensure_attendance_records(session)
+        return session
+
+    if not team_name or not selected_date:
+        return None
+
+    session_defaults = build_attendance_session_defaults(team_name, selected_date)
+    session = AttendanceSession.objects.create(
+        coach=user,
+        team_name=team_name,
+        session_date=selected_date,
+        **session_defaults,
+    )
+    build_attendance_records(session)
+    return session
 
 
 def calculate_booking_suitability_score(candidate_date, start_time, court_name, team_name, existing_bookings):
@@ -325,6 +389,270 @@ def build_team_statistics(players_queryset, selected_team):
         'average_serve_percentage': average_serve_percentage,
         'average_win_rate': average_win_rate,
     }
+
+
+SMARTTRAIN_ATTENDANCE_WINDOW = 8
+SMARTTRAIN_MATCH_WINDOW = 5
+
+
+def build_player_attendance_analysis(player, attendance_window=SMARTTRAIN_ATTENDANCE_WINDOW):
+    records = list(
+        AttendanceRecord.objects.filter(player=player)
+        .select_related('session')
+        .order_by('-session__session_date', '-session__created_at')[:attendance_window]
+    )
+    tracked_days = len(records)
+    present_count = sum(1 for record in records if record.status == 'Present')
+    late_count = sum(1 for record in records if record.status == 'Late')
+    excused_count = sum(1 for record in records if record.status == 'Excused')
+    absent_count = sum(1 for record in records if record.status == 'Absent')
+    attended_count = present_count + late_count
+    consistency_rate = round((attended_count / tracked_days) * 100) if tracked_days else 0
+    recent_days = [f"{record.session.session_date}: {record.status}" for record in records[:4]]
+
+    if not tracked_days:
+        consistency_label = 'No Data Yet'
+        summary = 'SmartTrain does not have enough recent attendance history for this player yet.'
+        focus_points = ['Start tracking each training and game day to measure consistency.']
+    elif consistency_rate >= 90 and absent_count == 0:
+        consistency_label = 'Highly Consistent'
+        summary = 'Attendance habits are strong and support steady skill progression.'
+        focus_points = ['Maintain the current routine and keep arriving ready for the first drill.']
+    elif consistency_rate >= 75:
+        consistency_label = 'Mostly Consistent'
+        summary = 'Attendance is generally solid, but a few missed or late sessions are reducing rhythm.'
+        focus_points = []
+        if late_count:
+            focus_points.append('Tighten pre-practice arrival habits to convert late check-ins into full attendance.')
+        if absent_count or excused_count:
+            focus_points.append('Protect key weekly sessions so technical repetitions stay steady.')
+        if not focus_points:
+            focus_points.append('Keep stacking full sessions to push consistency above 90%.')
+    else:
+        consistency_label = 'Needs Support'
+        summary = 'Attendance inconsistency is likely slowing skill retention and team chemistry.'
+        focus_points = [
+            'Set a weekly attendance target and review blockers before each training cycle.',
+            'Prioritize core team sessions so technical work is not fragmented.',
+        ]
+        if late_count:
+            focus_points.append('Use a fixed pre-practice routine to reduce late arrivals.')
+
+    return {
+        'tracked_days': tracked_days,
+        'present_count': present_count,
+        'late_count': late_count,
+        'excused_count': excused_count,
+        'absent_count': absent_count,
+        'consistency_rate': consistency_rate,
+        'consistency_label': consistency_label,
+        'summary': summary,
+        'focus_points': focus_points,
+        'recent_days': recent_days,
+        'window_label': f'Last {tracked_days} tracked team dates' if tracked_days else f'Last {attendance_window} team dates',
+    }
+
+
+def build_team_attendance_overview(team_name, attendance_window=SMARTTRAIN_ATTENDANCE_WINDOW):
+    team_players = list(VoleyPlayer.objects.filter(team_name=team_name).order_by('name'))
+    player_analyses = [build_player_attendance_analysis(player, attendance_window) for player in team_players]
+    measured_players = [analysis for analysis in player_analyses if analysis['tracked_days']]
+    team_consistency = round(
+        sum(analysis['consistency_rate'] for analysis in measured_players) / len(measured_players)
+    ) if measured_players else 0
+    at_risk_players = sum(
+        1 for analysis in measured_players
+        if analysis['consistency_rate'] < 75 or analysis['absent_count'] >= 2
+    )
+    return {
+        'tracked_players': len(measured_players),
+        'team_consistency': team_consistency,
+        'at_risk_players': at_risk_players,
+        'window_label': f'Average across each player\'s last {attendance_window} tracked team dates',
+    }
+
+
+def build_player_performance_analysis(player, match_window=SMARTTRAIN_MATCH_WINDOW):
+    team_players = list(VoleyPlayer.objects.filter(team_name=player.team_name).order_by('name'))
+    total_players = len(team_players) or 1
+    team_average_serve = round(sum(float(item.serve_percentage) for item in team_players) / total_players, 1)
+    team_average_kills = round(sum(item.total_kills for item in team_players) / total_players, 1)
+    team_average_blocks = round(sum(item.total_blocks for item in team_players) / total_players, 1)
+    team_average_receptions = round(sum(item.total_receptions for item in team_players) / total_players, 1)
+    team_average_digs = round(sum(item.total_digs for item in team_players) / total_players, 1)
+    team_average_service_aces = round(sum(item.service_aces for item in team_players) / total_players, 1)
+
+    player_match_stats = list(
+        MatchStatistics.objects.filter(player=player)
+        .select_related('game')
+        .order_by('-game__match_date', '-updated_at')[:match_window]
+    )
+    weakness_candidates = []
+    player_position = player.position.lower()
+
+    def add_weakness(title, current, benchmark, severity, recommendation):
+        weakness_candidates.append({
+            'title': title,
+            'current': current,
+            'benchmark': benchmark,
+            'severity': severity,
+            'recommendation': recommendation,
+        })
+
+    if float(player.serve_percentage) < max(70, team_average_serve - 2):
+        add_weakness(
+            'Serve Consistency',
+            f'{player.serve_percentage}%',
+            f'{team_average_serve}%',
+            max(1, round(team_average_serve - float(player.serve_percentage), 1)),
+            'Add 20 controlled serves per session focused on repeatable toss height and target zones.',
+        )
+
+    if player.total_kills < team_average_kills and player_position not in ['libero', 'defensive specialist', 'setter']:
+        add_weakness(
+            'Attack Output',
+            str(player.total_kills),
+            str(team_average_kills),
+            round(team_average_kills - player.total_kills, 1),
+            'Prioritize approach timing, contact height, and high-ball finishing under fatigue.',
+        )
+
+    if player.total_blocks < team_average_blocks and player_position in ['middle blocker', 'outside hitter', 'opposite']:
+        add_weakness(
+            'Net Defense',
+            str(player.total_blocks),
+            str(team_average_blocks),
+            round(team_average_blocks - player.total_blocks, 1),
+            'Reinforce first-step block footwork and reading the setter before committing.',
+        )
+
+    if player.total_receptions < team_average_receptions and player_position in ['libero', 'defensive specialist', 'outside hitter']:
+        add_weakness(
+            'First Contact Quality',
+            str(player.total_receptions),
+            str(team_average_receptions),
+            round(team_average_receptions - player.total_receptions, 1),
+            'Build reception stability through platform-angle reps and short-serve tracking.',
+        )
+
+    if player.total_digs < team_average_digs:
+        add_weakness(
+            'Floor Defense',
+            str(player.total_digs),
+            str(team_average_digs),
+            round(team_average_digs - player.total_digs, 1),
+            'Focus on reading hitter cues earlier and keeping the base low before contact.',
+        )
+
+    if player.service_aces < team_average_service_aces and player_position not in ['libero', 'defensive specialist']:
+        add_weakness(
+            'Service Pressure',
+            str(player.service_aces),
+            str(team_average_service_aces),
+            round(team_average_service_aces - player.service_aces, 1),
+            'Add serving routines that mix float accuracy with one aggressive pressure target per rotation.',
+        )
+
+    if player_match_stats:
+        average_errors = round(sum(item.errors for item in player_match_stats) / len(player_match_stats), 1)
+        if average_errors >= 3:
+            add_weakness(
+                'Decision Making Under Pressure',
+                f'{average_errors} errors/game',
+                '< 3 errors/game',
+                round(average_errors - 2.5, 1),
+                'Use simplified attack and set choices late in rallies to reduce unforced errors.',
+            )
+
+    weakness_candidates.sort(key=lambda item: item['severity'], reverse=True)
+    weaknesses = weakness_candidates[:3]
+
+    if not weaknesses:
+        weaknesses = [{
+            'title': 'Raise Strengths To Elite Level',
+            'current': 'Stable performance',
+            'benchmark': 'Team average met',
+            'severity': 0,
+            'recommendation': 'Shift focus to polishing execution speed and repeatability under match pressure.',
+        }]
+
+    summary = (
+        f"SmartTrain compared {player.name}'s current performance to the {player.team_name} baseline "
+        f"and highlighted the biggest growth opportunities."
+    )
+
+    return {
+        'summary': summary,
+        'weaknesses': weaknesses,
+        'data_source': 'Match statistics and roster performance totals' if player_match_stats else 'Roster performance totals',
+        'window_label': (
+            f'Using the last {len(player_match_stats)} recorded matches plus roster totals'
+            if player_match_stats else
+            'Using current roster performance totals'
+        ),
+        'team_averages': {
+            'serve': team_average_serve,
+            'kills': team_average_kills,
+            'blocks': team_average_blocks,
+            'receptions': team_average_receptions,
+            'digs': team_average_digs,
+        },
+    }
+
+
+def generate_smarttrain_plan(player, attendance_analysis, performance_analysis):
+    target_consistency = 95 if attendance_analysis['consistency_rate'] >= 85 else 85
+    weakness_titles = [item['title'] for item in performance_analysis['weaknesses']]
+    weakness_actions = [item['recommendation'] for item in performance_analysis['weaknesses']]
+
+    lines = [
+        f"{player.name} SmartTrain Plan",
+        "",
+        "1. Attendance Goal",
+        f"Raise attendance consistency from {attendance_analysis['consistency_rate']}% to at least {target_consistency}% over the next four team dates.",
+    ]
+
+    for focus_point in attendance_analysis['focus_points'][:2]:
+        lines.append(f"- {focus_point}")
+
+    lines.extend([
+        "",
+        "2. Priority Performance Focus",
+        f"Primary weaknesses: {', '.join(weakness_titles)}.",
+    ])
+
+    for action in weakness_actions:
+        lines.append(f"- {action}")
+
+    lines.extend([
+        "",
+        "3. Weekly Training Structure",
+        "- Session A: technical reps on the top weakness before full-team drills.",
+        "- Session B: pressure-based repetitions that connect the weakness to game speed.",
+        "- Session C: review coach feedback, then repeat the correction under fatigue.",
+        "",
+        "4. Success Markers",
+        f"- Attendance: full participation in the next 4 tracked dates.",
+        f"- Performance: visible progress in {weakness_titles[0].lower()} within the next two match or training reviews.",
+        "- Coach check-in: update the plan after the next evaluation cycle.",
+    ])
+
+    return '\n'.join(lines)
+
+
+def format_attendance_summary(attendance_analysis):
+    return (
+        f"Consistency: {attendance_analysis['consistency_rate']}% | "
+        f"Tracked Days: {attendance_analysis['tracked_days']} | "
+        f"Late: {attendance_analysis['late_count']} | "
+        f"Excused: {attendance_analysis['excused_count']} | "
+        f"Absent: {attendance_analysis['absent_count']}"
+    )
+
+
+def format_performance_summary(performance_analysis):
+    weakness_labels = ', '.join(item['title'] for item in performance_analysis['weaknesses'])
+    return f"Data Source: {performance_analysis['data_source']} | Focus Areas: {weakness_labels}"
 
 
 def build_player_injury_risk(player, reference_date=None):
@@ -877,21 +1205,51 @@ def attendance_view(request):
     can_manage_attendance = True
     session_form = AttendanceSessionForm()
     sessions = AttendanceSession.objects.select_related('coach').prefetch_related('records__player')
+    team_choices = get_team_choices()
 
     for session in sessions:
         ensure_profile(session.coach)
 
     selected_session = None
     selected_session_id = request.GET.get('session')
+    selected_team = request.GET.get('team', '')
+    selected_date_value = request.GET.get('date', '')
+
     if selected_session_id:
         selected_session = get_object_or_404(
             AttendanceSession.objects.prefetch_related('records__player'),
             id=selected_session_id,
         )
         ensure_attendance_records(selected_session)
-    elif sessions:
+        selected_team = selected_session.team_name
+        selected_date_value = selected_session.session_date.isoformat()
+
+    if not selected_session and not selected_team and team_choices:
+        selected_team = team_choices[0][0]
+
+    date_choices = get_attendance_date_choices(selected_team)
+
+    if not selected_session and selected_team and not selected_date_value and date_choices:
+        selected_date_value = date_choices[0].isoformat()
+
+    if not selected_session and selected_team and selected_date_value:
+        try:
+            selected_date = datetime.strptime(selected_date_value, '%Y-%m-%d').date()
+        except ValueError:
+            selected_date = None
+        if selected_date:
+            selected_session = get_or_create_attendance_session_for_team_date(
+                request.user,
+                selected_team,
+                selected_date,
+            )
+
+    if not selected_session and sessions:
         selected_session = sessions[0]
         ensure_attendance_records(selected_session)
+        selected_team = selected_session.team_name
+        selected_date_value = selected_session.session_date.isoformat()
+        date_choices = get_attendance_date_choices(selected_team)
 
     if request.method == 'POST':
         action = request.POST.get('action')
@@ -904,7 +1262,9 @@ def attendance_view(request):
                     session.coach = request.user
                     session.save()
                     build_attendance_records(session)
-                return redirect(f"{reverse('attendance')}?session={session.id}")
+                return redirect(
+                    f"{reverse('attendance')}?session={session.id}&team={session.team_name}&date={session.session_date.isoformat()}"
+                )
         elif action == 'save_attendance':
             session = get_object_or_404(
                 AttendanceSession.objects.prefetch_related('records__player'),
@@ -921,7 +1281,9 @@ def attendance_view(request):
                     if submitted_status in valid_statuses:
                         record.status = submitted_status
                         record.save(update_fields=['status'])
-            return redirect(f"{reverse('attendance')}?session={session.id}")
+            return redirect(
+                f"{reverse('attendance')}?session={session.id}&team={session.team_name}&date={session.session_date.isoformat()}"
+            )
 
     weekly_sessions = AttendanceSession.objects.prefetch_related('records').all()[:8]
     total_sessions = weekly_sessions.count()
@@ -935,7 +1297,10 @@ def attendance_view(request):
     average_attendance = round((present_like_total / total_records) * 100) if total_records else 0
 
     session_summaries = []
-    for session in sessions[:5]:
+    filtered_sessions = sessions
+    if selected_team:
+        filtered_sessions = filtered_sessions.filter(team_name=selected_team)
+    for session in filtered_sessions[:5]:
         session_records = session.records.all()
         record_count = len(session_records)
         if record_count:
@@ -960,6 +1325,10 @@ def attendance_view(request):
         'selected_session': selected_session,
         'selected_records': selected_records,
         'attendance_status_choices': AttendanceRecord.STATUS_CHOICES,
+        'team_choices': team_choices,
+        'selected_team': selected_team,
+        'date_choices': date_choices,
+        'selected_date': selected_date_value,
         'stats': {
             'total_sessions': total_sessions,
             'average_attendance': average_attendance,
@@ -1624,7 +1993,6 @@ def match_statistics_list_view(request):
         'selected_game': game_id,
     })
 
-
 # --- Performance Gap Detection Utilities ---
 def get_player_performance_gaps(player, match_stats_qs=None, team_averages=None):
     """
@@ -1671,3 +2039,86 @@ def get_player_performance_gaps(player, match_stats_qs=None, team_averages=None)
     return gaps
 
 # --- End Performance Gap Detection ---
+
+
+@login_required
+def smarttrain_view(request):
+    if not user_is_coach(request.user):
+        raise PermissionDenied
+
+    selection_source = request.POST if request.method == 'POST' else request.GET
+    team_choices = get_team_choices()
+    selected_team = selection_source.get('team', '')
+    if not selected_team and team_choices:
+        selected_team = team_choices[0][0]
+
+    players_queryset = VoleyPlayer.objects.all().order_by('name')
+    if selected_team:
+        players_queryset = players_queryset.filter(team_name=selected_team)
+
+    selected_player_id = selection_source.get('player')
+    if selected_player_id:
+        selected_player = players_queryset.filter(id=selected_player_id).first()
+        if not selected_player:
+            selected_player = players_queryset.first()
+    else:
+        selected_player = players_queryset.first()
+
+    analysis_generated = request.method == 'POST' or request.GET.get('generate') == '1'
+
+    attendance_analysis = None
+    attendance_overview = None
+    performance_analysis = None
+    generated_plan = ''
+    saved_plan_record = None
+    plan_form = SmartTrainPlanForm()
+
+    if analysis_generated and selected_player:
+        attendance_analysis = build_player_attendance_analysis(selected_player)
+        attendance_overview = build_team_attendance_overview(selected_player.team_name)
+        performance_analysis = build_player_performance_analysis(selected_player)
+        generated_plan = generate_smarttrain_plan(
+            selected_player,
+            attendance_analysis,
+            performance_analysis,
+        )
+
+        saved_plan_record = SmartTrainPlan.objects.filter(player=selected_player).first()
+        initial_plan_text = saved_plan_record.saved_plan if saved_plan_record and saved_plan_record.saved_plan else generated_plan
+
+        if request.method == 'POST':
+            plan_form = SmartTrainPlanForm(request.POST, instance=saved_plan_record)
+            if plan_form.is_valid():
+                plan_record = plan_form.save(commit=False)
+                plan_record.player = selected_player
+                plan_record.updated_by = request.user
+                plan_record.team_name = selected_player.team_name
+                plan_record.analysis_date = None
+                plan_record.attendance_summary = format_attendance_summary(attendance_analysis)
+                plan_record.performance_summary = format_performance_summary(performance_analysis)
+                plan_record.generated_plan = generated_plan
+                plan_record.save()
+                return redirect(
+                    f"{reverse('smarttrain')}?team={selected_player.team_name}"
+                    f"&player={selected_player.id}&generate=1"
+                )
+        else:
+            plan_form = SmartTrainPlanForm(
+                instance=saved_plan_record,
+                initial={'saved_plan': initial_plan_text},
+            )
+
+    return render(request, 'myapp1/smarttrain.html', {
+        'team_choices': team_choices,
+        'selected_team': selected_team,
+        'players': players_queryset,
+        'selected_player_id': str(selected_player.id) if selected_player else '',
+        'analysis_generated': analysis_generated,
+        'selected_player': selected_player,
+        'attendance_analysis': attendance_analysis,
+        'attendance_overview': attendance_overview,
+        'performance_analysis': performance_analysis,
+        'generated_plan': generated_plan,
+        'plan_form': plan_form,
+        'saved_plan_record': saved_plan_record,
+    })

@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .forms import EmailAuthenticationForm, PracticeBookingForm
-from .models import Announcement, AttendanceRecord, AttendanceSession, Game, GameLineup, PracticeBooking, UserProfile, VoleyPlayer
+from .models import Announcement, AttendanceRecord, AttendanceSession, Game, GameLineup, MatchStatistics, PracticeBooking, SmartTrainPlan, UserProfile, VoleyPlayer
 
 
 class LoginTests(TestCase):
@@ -1143,7 +1143,10 @@ class AttendanceTrackingTests(TestCase):
         })
 
         session = AttendanceSession.objects.get(session_name='Morning Practice')
-        self.assertRedirects(response, f"{reverse('attendance')}?session={session.id}")
+        self.assertRedirects(
+            response,
+            f"{reverse('attendance')}?session={session.id}&team={session.team_name}&date={session.session_date.isoformat()}",
+        )
         self.assertEqual(session.coach, self.coach)
         self.assertEqual(session.records.count(), 2)
 
@@ -1181,7 +1184,10 @@ class AttendanceTrackingTests(TestCase):
             f'attendance_{record_two.id}': 'Late',
         })
 
-        self.assertRedirects(response, f"{reverse('attendance')}?session={session.id}")
+        self.assertRedirects(
+            response,
+            f"{reverse('attendance')}?session={session.id}&team={session.team_name}&date={session.session_date.isoformat()}",
+        )
         record_one.refresh_from_db()
         record_two.refresh_from_db()
         self.assertEqual(record_one.status, 'Present')
@@ -1270,6 +1276,14 @@ class AttendanceTrackingTests(TestCase):
         self.assertContains(response, 'Late Check-Ins')
         self.assertContains(response, 'Excused Absences')
 
+    def test_attendance_page_hides_manual_session_creation_form(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('attendance'))
+
+        self.assertNotContains(response, 'Create Attendance Day')
+        self.assertNotContains(response, 'Create Session')
+
     def test_selected_session_with_no_records_is_backfilled_from_team_roster(self):
         session = AttendanceSession.objects.create(
             coach=self.coach,
@@ -1286,6 +1300,52 @@ class AttendanceTrackingTests(TestCase):
         self.assertEqual(session.records.count(), 2)
         self.assertContains(response, self.player_one.name)
         self.assertContains(response, self.player_two.name)
+
+    def test_attendance_page_lists_dates_from_practices_and_games(self):
+        PracticeBooking.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            court='Court 1',
+            date=date(2026, 5, 15),
+            start_time=time(17, 0),
+            end_time=time(19, 0),
+            purpose='Serve receive',
+        )
+        Game.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            opponent='Cedars Club',
+            court='Court 1',
+            match_date=date(2026, 5, 18),
+            start_time=time(18, 0),
+            end_time=time(20, 0),
+            status='Scheduled',
+        )
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('attendance') + '?team=Varsity A')
+
+        self.assertContains(response, '2026-05-15')
+        self.assertContains(response, '2026-05-18')
+
+    def test_selecting_booking_date_auto_creates_attendance_day(self):
+        PracticeBooking.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            court='Court 1',
+            date=date(2026, 5, 15),
+            start_time=time(17, 0),
+            end_time=time(19, 0),
+            purpose='Serve receive',
+        )
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('attendance') + '?team=Varsity A&date=2026-05-15')
+
+        created_session = AttendanceSession.objects.get(team_name='Varsity A', session_date=date(2026, 5, 15))
+        self.assertEqual(created_session.records.count(), 2)
+        self.assertContains(response, 'Serve receive')
+        self.assertContains(response, self.player_one.name)
 
 
 class CourtVisualizationFormationTests(TestCase):
@@ -1484,3 +1544,173 @@ class PlayerStatsViewTests(TestCase):
         self.assertContains(response, 'Injury Risk Indicator')
         self.assertContains(response, 'High')
         self.assertContains(response, 'Player is already marked injured')
+
+
+class SmartTrainViewTests(TestCase):
+    def setUp(self):
+        self.coach = User.objects.create_user(
+            username='coach@example.com',
+            email='coach@example.com',
+            password='SecurePass123',
+        )
+        self.player_user = User.objects.create_user(
+            username='player@example.com',
+            email='player@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=self.coach, role='Coach')
+        UserProfile.objects.create(user=self.player_user, role='Player')
+
+        self.player = VoleyPlayer.objects.create(
+            name='Nadine Saab',
+            dateJoined=date(2026, 1, 10),
+            position='Outside Hitter',
+            jersey_number='10',
+            team_name='Varsity A',
+            status='Active',
+            salary='1000.00',
+            contactPerson='Coach A',
+            total_aces=8,
+            total_blocks=4,
+            serve_percentage='68.00',
+            win_rate='55.00',
+            total_kills=10,
+            total_receptions=9,
+            total_digs=7,
+            service_aces=2,
+        )
+        self.teammate = VoleyPlayer.objects.create(
+            name='Maya Haddad',
+            dateJoined=date(2026, 1, 11),
+            position='Outside Hitter',
+            jersey_number='7',
+            team_name='Varsity A',
+            status='Active',
+            salary='1000.00',
+            contactPerson='Coach B',
+            total_aces=16,
+            total_blocks=10,
+            serve_percentage='82.00',
+            win_rate='70.00',
+            total_kills=22,
+            total_receptions=15,
+            total_digs=16,
+            service_aces=6,
+        )
+        session = AttendanceSession.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            session_name='Morning Practice',
+            session_date=date(2026, 4, 11),
+            notes='',
+        )
+        AttendanceRecord.objects.create(session=session, player=self.player, status='Absent')
+        AttendanceRecord.objects.create(session=session, player=self.teammate, status='Present')
+        follow_up_session = AttendanceSession.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            session_name='Late April Practice',
+            session_date=date(2026, 4, 25),
+            notes='',
+        )
+        AttendanceRecord.objects.create(session=follow_up_session, player=self.player, status='Present')
+        game = Game.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            opponent='Cedars Club',
+            court='Court 1',
+            match_date=date(2026, 4, 22),
+            start_time=time(18, 0),
+            end_time=time(20, 0),
+            status='Scheduled',
+        )
+        MatchStatistics.objects.create(
+            player=self.player,
+            game=game,
+            points_scored=6,
+            assists=1,
+            blocks=1,
+            aces=1,
+            errors=4,
+        )
+        later_game = Game.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            opponent='Falcons Club',
+            court='Court 2',
+            match_date=date(2026, 4, 29),
+            start_time=time(18, 0),
+            end_time=time(20, 0),
+            status='Scheduled',
+        )
+        MatchStatistics.objects.create(
+            player=self.player,
+            game=later_game,
+            points_scored=10,
+            assists=2,
+            blocks=2,
+            aces=2,
+            errors=1,
+        )
+
+    def test_smarttrain_waits_for_generate_before_showing_analysis(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('smarttrain'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'SmartTrain')
+        self.assertContains(response, 'Generate')
+        self.assertNotContains(response, 'Attendance Consistency')
+        self.assertNotContains(response, 'Performance Weaknesses')
+        self.assertNotContains(response, 'Individual SmartTrain Plan')
+
+    def test_coach_can_generate_recent_form_analysis(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(
+            reverse('smarttrain') + f'?team={self.player.team_name}&player={self.player.id}&generate=1'
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Attendance Consistency')
+        self.assertContains(response, 'Performance Weaknesses')
+        self.assertContains(response, 'Individual SmartTrain Plan')
+        self.assertContains(response, self.player.name)
+        self.assertContains(response, 'Last 2 tracked team dates')
+        self.assertContains(response, 'Using the last 2 recorded matches plus roster totals')
+
+    def test_smarttrain_plan_can_be_modified_and_saved(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(
+            reverse('smarttrain'),
+            {
+                'team': self.player.team_name,
+                'player': str(self.player.id),
+                'saved_plan': 'Custom coach plan with extra serve reps and attendance checkpoints.',
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            f"{reverse('smarttrain')}?team={self.player.team_name}&player={self.player.id}&generate=1",
+        )
+        plan = SmartTrainPlan.objects.get(player=self.player)
+        self.assertEqual(plan.saved_plan, 'Custom coach plan with extra serve reps and attendance checkpoints.')
+        self.assertIsNone(plan.analysis_date)
+        self.assertIn('Consistency', plan.attendance_summary)
+        self.assertIn('Focus Areas', plan.performance_summary)
+        self.assertTrue(plan.generated_plan)
+
+        follow_response = self.client.get(
+            f"{reverse('smarttrain')}?team={self.player.team_name}&player={self.player.id}&generate=1"
+        )
+        self.assertNotContains(follow_response, 'SmartTrain plan saved successfully.')
+
+    def test_player_cannot_access_smarttrain(self):
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('smarttrain'))
+
+        self.assertEqual(response.status_code, 403)
