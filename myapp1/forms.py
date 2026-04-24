@@ -12,6 +12,7 @@ from .models import (
     Team,
     UserProfile,
     VoleyPlayer,
+    Drill,
 )
 
 
@@ -473,3 +474,17 @@ class MatchStatisticsForm(forms.ModelForm):
         self.fields['player'].queryset = VoleyPlayer.objects.all().order_by('name')
         # Order games by date (most recent first)
         self.fields['game'].queryset = Game.objects.all().order_by('-match_date', '-start_time')
+
+
+class DrillForm(forms.ModelForm):
+    class Meta:
+        model = Drill
+        fields = ['title', 'description']
+        widgets = {
+            'title': forms.TextInput(attrs={'class': 'vm-input', 'placeholder': 'Drill Title'}),
+            'description': forms.Textarea(attrs={
+                'class': 'vm-input',
+                'rows': 6,
+                'placeholder': 'Describe the drill, steps, and goals...',
+            }),
+        }

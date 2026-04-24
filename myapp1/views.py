@@ -40,6 +40,7 @@ from .forms import (
     TeamForm,
     UserUpdateForm,
     VoleyPlayerForm,
+    DrillForm,
     get_team_choices,
 )
 

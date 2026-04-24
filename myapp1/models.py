@@ -252,3 +252,16 @@ class MatchStatistics(models.Model):
 
     def __str__(self):
         return f"{self.player.name} - {self.game} ({self.points_scored} pts)"
+
+
+class Drill(models.Model):
+    """A volleyball drill, either AI-generated or coach-created."""
+    title = models.CharField(max_length=120)
+    description = models.TextField()
+    created_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='drills')
+    is_ai_generated = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.title
