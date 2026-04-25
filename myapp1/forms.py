@@ -259,7 +259,7 @@ class PracticeBookingForm(forms.ModelForm):
             'end_time': forms.TimeInput(attrs={'class': 'vm-input', 'type': 'time'}),
             'purpose': forms.TextInput(attrs={
                 'class': 'vm-input',
-                'placeholder': 'Serve receive, scrimmage, conditioning...',
+                'placeholder': 'Practice, Match, Strength...',
             }),
         }
 
@@ -343,6 +343,7 @@ class AttendanceSessionForm(forms.ModelForm):
 
 
 class GameForm(forms.ModelForm):
+    COURT_CONFLICT_ERROR = 'That court is already reserved during this slot.'
     team_name = forms.ChoiceField(widget=forms.Select(attrs={'class': 'vm-input'}))
     court = forms.ChoiceField(
         required=False,
@@ -375,11 +376,33 @@ class GameForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        date = cleaned_data.get('match_date')
+        court = cleaned_data.get('court')
         start_time = cleaned_data.get('start_time')
         end_time = cleaned_data.get('end_time')
 
         if start_time and end_time and start_time >= end_time:
             raise forms.ValidationError('End time must be after start time.')
+
+        if date and court and start_time and end_time:
+            overlapping_bookings = PracticeBooking.objects.filter(
+                date=date,
+                court=court,
+                start_time__lt=end_time,
+                end_time__gt=start_time,
+            )
+            overlapping_games = Game.objects.filter(
+                match_date=date,
+                court=court,
+                start_time__lt=end_time,
+                end_time__gt=start_time,
+            )
+
+            if self.instance and self.instance.pk:
+                overlapping_games = overlapping_games.exclude(pk=self.instance.pk)
+
+            if overlapping_bookings.exists() or overlapping_games.exists():
+                raise forms.ValidationError(self.COURT_CONFLICT_ERROR)
 
         return cleaned_data
 

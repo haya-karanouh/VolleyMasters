@@ -6,7 +6,7 @@
     {% else %}
         VolleyMasters - Practice Schedule
     {% endif %}
-{% endblock %} 
+{% endblock %}
 
 {% block body %}
 <div class="app-page">
@@ -14,150 +14,160 @@
 
     <main class="inner-page-content">
         {% if can_create_booking %}
-        <h1 class="players-page-title">Reserve Practice Time</h1>
-        <p class="players-page-subtitle">Create a court booking for your team practice session</p>
+        <h1 class="players-page-title">Plan Smarter</h1>
+        <p class="players-page-subtitle">Manage facility bookings and team schedules with ease.</p>
         {% else %}
         <h1 class="players-page-title">Practice Schedule</h1>
-        <p class="players-page-subtitle">View your upcoming team practice sessions</p>
+        <p class="players-page-subtitle">View your team schedule in a weekly calendar.</p>
         {% endif %}
 
-        <div class="two-column-layout">
-            {% if can_create_booking %}
-            <section class="content-card">
-                <h2 class="section-title">Create Booking</h2>
-
-                <form method="post" class="auth-form booking-form">
-                    {% csrf_token %}
-
-                    {% if form.non_field_errors %}
-                    <div class="form-errors">
-                        {{ form.non_field_errors }}
+        <section class="content-card booking-calendar-card">
+            <div class="booking-calendar-topbar">
+                <div class="booking-calendar-week-nav">
+                    <a href="?week_start={{ booking_calendar.previous_week }}" class="calendar-nav-btn" aria-label="Previous week">‹</a>
+                    <div class="booking-calendar-week-copy">
+                        <h2 class="section-title">{{ booking_calendar.week_label }}</h2>
+                        <p>{{ booking_calendar.week_start|date:"M j" }} - {{ booking_calendar.week_end|date:"M j, Y" }}</p>
                     </div>
-                    {% endif %}
+                    <a href="?week_start={{ booking_calendar.next_week }}" class="calendar-nav-btn" aria-label="Next week">›</a>
+                </div>
 
-                    <div class="form-group">
-                        <label for="{{ form.team_name.id_for_label }}">Team</label>
-                        {{ form.team_name }}
-                        {{ form.team_name.errors }}
+                <div class="booking-calendar-legend">
+                    {% for legend_item in booking_calendar.legend %}
+                    <span class="booking-legend-item">
+                        <span class="booking-legend-swatch booking-legend-{{ legend_item.color_key }}"></span>
+                        {{ legend_item.label }}
+                    </span>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="weekly-calendar-shell">
+                <div class="weekly-calendar-grid">
+                    <div class="weekly-calendar-corner"></div>
+                    {% for day in booking_calendar.days %}
+                    <div class="weekly-calendar-day-header">
+                        <span>{{ day.weekday }}</span>
+                        <strong>{{ day.day_number }}</strong>
                     </div>
+                    {% endfor %}
 
-                    <div class="form-group">
-                        <label for="{{ form.court.id_for_label }}">Court</label>
-                        {{ form.court }}
-                        {{ form.court.errors }}
-                    </div>
-
-                    <div class="form-group">
-                        <label for="{{ form.date.id_for_label }}">Date</label>
-                        {{ form.date }}
-                        {{ form.date.errors }}
-                    </div>
-
-                    <div class="booking-time-row">
-                        <div class="form-group">
-                            <label for="{{ form.start_time.id_for_label }}">Start Time</label>
-                            {{ form.start_time }}
-                            {{ form.start_time.errors }}
-                        </div>
-
-                        <div class="form-group">
-                            <label for="{{ form.end_time.id_for_label }}">End Time</label>
-                            {{ form.end_time }}
-                            {{ form.end_time.errors }}
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="{{ form.purpose.id_for_label }}">Practice Focus</label>
-                        {{ form.purpose }}
-                        {{ form.purpose.errors }}
-                    </div>
-
-                    <button type="submit" class="vm-btn-outline auth-btn">Reserve Practice Time</button>
-                </form>
-
-                {% if booking_recommendations %}
-                <div class="section-block">
-                    <h3 class="section-title">Ranked Booking Options</h3>
-                    <p class="players-page-subtitle small-subtitle">Best available court/time slots ranked by suitability for quick selection.</p>
-
-                    <div class="session-list">
-                        {% for recommendation in booking_recommendations %}
-                        <div class="session-item booking-item booking-recommendation">
-                            <div class="booking-rank-badge rank-{{ recommendation.rank }}">
-                                {{ recommendation.rank_label }}
-                            </div>
-                            <div>
-                                <strong>{{ recommendation.court }}</strong>
-                                <p>{{ recommendation.date }} from {{ recommendation.start_time }} to {{ recommendation.end_time }}</p>
-                                <p>{{ recommendation.reason }}</p>
-                            </div>
-
-                            <a
-                                href="?team_name={{ recommendation.team_name|urlencode }}&court={{ recommendation.court|urlencode }}&date={{ recommendation.date|urlencode }}&start_time={{ recommendation.start_time|urlencode }}&end_time={{ recommendation.end_time|urlencode }}&purpose={{ recommendation.purpose|urlencode }}"
-                                class="small-outline-btn"
-                            >
-                                {% if recommendation.rank == 1 %}
-                                    Use Best Option
-                                {% else %}
-                                    Use Option
-                                {% endif %}
-                            </a>
+                    <div class="weekly-calendar-time-column" style="height: {{ booking_calendar.column_height }}px;">
+                        {% for time_label in booking_calendar.time_labels %}
+                        <div class="weekly-calendar-time-label" style="top: {{ time_label.offset }}px;">
+                            {{ time_label.label }}
                         </div>
                         {% endfor %}
                     </div>
-                </div>
-                {% endif %}
-            </section>
-            {% endif %}
 
-            <section class="content-card">
-                {% if can_create_booking %}
-                <h2 class="section-title">Upcoming Bookings</h2>
-                {% else %}
-                <h2 class="section-title">Upcoming Practices</h2>
-                {% endif %}
+                    {% for day in booking_calendar.days %}
+                    <div
+                        class="weekly-calendar-day-column"
+                        data-calendar-day
+                        data-date="{{ day.iso }}"
+                        style="height: {{ booking_calendar.column_height }}px;"
+                    >
+                        {% for line in booking_calendar.hour_lines %}
+                        <div class="weekly-calendar-hour-line" style="top: {{ line.offset }}px;"></div>
+                        {% endfor %}
 
-                <div class="session-list">
-                    {% for booking in bookings %}
-                    <div class="session-item booking-item">
-                        <div>
-                            <strong>{{ booking.team_name }} - {{ booking.court }}</strong>
-                            <p>{{ booking.date }} from {{ booking.start_time|time:"H:i" }} to {{ booking.end_time|time:"H:i" }}</p>
-                            <p>{{ booking.purpose }}</p>
-                        </div>
+                        {% if can_create_booking %}
+                        <div class="weekly-calendar-column-hitbox"></div>
+                        {% endif %}
 
-                        <div class="announcement-actions">
-                            {% if can_create_booking %}
-                            <div class="mini-profile-chip">
-                                {% if booking.coach.profile.profile_picture %}
-                                <img src="{{ booking.coach.profile.profile_picture.url }}" alt="Coach" class="mini-profile-avatar">
-                                {% else %}
-                                <div class="mini-profile-avatar mini-profile-fallback">
-                                    {{ booking.coach.first_name|default:booking.coach.username|slice:":1"|upper }}
-                                </div>
-                                {% endif %}
-                                <span>{{ booking.coach.get_full_name|default:booking.coach.username }}</span>
+                        {% for event in day.events %}
+                            {% if event.can_manage %}
+                            <a
+                                href="{% url 'edit_booking' event.id %}"
+                                class="calendar-booking-block calendar-booking-{{ event.color_key }}"
+                                style="top: {{ event.top_offset }}px; height: {{ event.height }}px;"
+                                title="{{ event.title }} | {{ event.team_name }} | {{ event.court }} | {{ event.time_label }} | Coach: {{ event.coach_label }}"
+                            >
+                                <strong>{{ event.title }}</strong>
+                                <span>{{ event.team_name }}</span>
+                            </a>
+                            {% else %}
+                            <div
+                                class="calendar-booking-block calendar-booking-{{ event.color_key }}"
+                                style="top: {{ event.top_offset }}px; height: {{ event.height }}px;"
+                                title="{{ event.title }} | {{ event.team_name }} | {{ event.court }} | {{ event.time_label }} | Coach: {{ event.coach_label }}"
+                            >
+                                <strong>{{ event.title }}</strong>
+                                <span>{{ event.team_name }}</span>
                             </div>
                             {% endif %}
-
-                            {% if booking.id in manageable_booking_ids %}
-                            <a href="{% url 'edit_booking' booking.id %}" class="small-outline-btn">Edit</a>
-                            {% endif %}
-                        </div>
-                    </div>
-                    {% empty %}
-                    <div class="empty-state-card">
-                        {% if can_create_booking %}
-                        <p>No practice times have been reserved yet.</p>
-                        {% else %}
-                        <p>No upcoming practices found for your team yet.</p>
-                        {% endif %}
+                        {% endfor %}
                     </div>
                     {% endfor %}
                 </div>
-            </section>
-        </div>
+            </div>
+        </section>
+
+        {% if can_create_booking %}
+        <section class="content-card booking-form-card" id="booking-form-card">
+            <div class="section-title-row">
+                <div>
+                    <h2 class="section-title">New Booking</h2>
+                    <p class="players-page-subtitle">Click any empty calendar slot to pre-fill the booking form.</p>
+                </div>
+                <div class="booking-selection-chip">
+                    <span class="stat-label">Selected slot</span>
+                    <strong data-selected-booking-slot>No slot selected yet</strong>
+                </div>
+            </div>
+
+            <form method="post" class="auth-form booking-form">
+                {% csrf_token %}
+                <input type="hidden" name="calendar_week_start" value="{{ booking_calendar.week_start|date:'Y-m-d' }}">
+
+                {% if form.non_field_errors %}
+                <div class="form-errors">
+                    {{ form.non_field_errors }}
+                </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="{{ form.team_name.id_for_label }}">Team</label>
+                    {{ form.team_name }}
+                    {{ form.team_name.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.court.id_for_label }}">Court</label>
+                    {{ form.court }}
+                    {{ form.court.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.date.id_for_label }}">Date</label>
+                    {{ form.date }}
+                    {{ form.date.errors }}
+                </div>
+
+                <div class="booking-time-row">
+                    <div class="form-group">
+                        <label for="{{ form.start_time.id_for_label }}">Start Time</label>
+                        {{ form.start_time }}
+                        {{ form.start_time.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label for="{{ form.end_time.id_for_label }}">End Time</label>
+                        {{ form.end_time }}
+                        {{ form.end_time.errors }}
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.purpose.id_for_label }}">Title</label>
+                    {{ form.purpose }}
+                    {{ form.purpose.errors }}
+                </div>
+
+                <button type="submit" class="vm-btn-outline auth-btn">Reserve Practice Time</button>
+            </form>
+        </section>
+        {% endif %}
     </main>
 
     {% include 'myapp1/includes/menu_overlay.html' with active_page='booking' close_button_text='Close' %}
@@ -166,4 +176,55 @@
 
 {% block scripts %}
 {% include 'myapp1/includes/menu_script.html' %}
+{% if can_create_booking %}
+<script>
+    (function () {
+        const dayColumns = Array.from(document.querySelectorAll('[data-calendar-day]'));
+        if (!dayColumns.length) {
+            return;
+        }
+
+        const formCard = document.getElementById('booking-form-card');
+        const dateInput = document.getElementById('{{ form.date.id_for_label }}');
+        const startInput = document.getElementById('{{ form.start_time.id_for_label }}');
+        const endInput = document.getElementById('{{ form.end_time.id_for_label }}');
+        const selectedSlotLabel = document.querySelector('[data-selected-booking-slot]');
+        const startHour = 7;
+        const endHour = 20;
+        const hourHeight = 64;
+
+        const formatHour = (hourValue) => `${String(hourValue).padStart(2, '0')}:00`;
+
+        dayColumns.forEach((column) => {
+            column.addEventListener('click', (event) => {
+                if (event.target.closest('.calendar-booking-block')) {
+                    return;
+                }
+
+                const rect = column.getBoundingClientRect();
+                const y = event.clientY - rect.top;
+                const hourIndex = Math.max(0, Math.min(endHour - startHour - 1, Math.floor(y / hourHeight)));
+                const selectedHour = startHour + hourIndex;
+                const nextHour = Math.min(endHour, selectedHour + 1);
+
+                if (dateInput) {
+                    dateInput.value = column.dataset.date;
+                }
+                if (startInput) {
+                    startInput.value = formatHour(selectedHour);
+                }
+                if (endInput) {
+                    endInput.value = formatHour(nextHour);
+                }
+                if (selectedSlotLabel) {
+                    selectedSlotLabel.textContent = `${column.dataset.date} | ${formatHour(selectedHour)} - ${formatHour(nextHour)}`;
+                }
+                if (formCard) {
+                    formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+    }());
+</script>
+{% endif %}
 {% endblock %}

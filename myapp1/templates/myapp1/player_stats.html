@@ -31,23 +31,6 @@
             </div>
         </section>
 
-        <section class="content-card">
-            <div class="section-title-row">
-                <h2 class="section-title">Injury Risk Indicator</h2>
-                <span class="small-pill active-pill {{ injury_risk.accent_class }}">{{ injury_risk.level }}</span>
-            </div>
-            <p class="players-page-subtitle">{{ injury_risk.reason }}</p>
-
-            <div class="insights-row">
-                <div class="insight-pill">Workload Events: {{ injury_risk.workload_events }}</div>
-                <div class="insight-pill">Recent Bookings: {{ injury_risk.recent_bookings }}</div>
-                <div class="insight-pill">Recent Games: {{ injury_risk.recent_games }}</div>
-                <div class="insight-pill">Late Sessions: {{ injury_risk.late_count }}</div>
-                <div class="insight-pill">Excused Sessions: {{ injury_risk.excused_count }}</div>
-                <div class="insight-pill">Absences: {{ injury_risk.absent_count }}</div>
-            </div>
-        </section>
-
         <div class="stats-grid four-cols">
             {% for label, value, caption in performance_cards %}
             <div class="stat-box">
