@@ -120,6 +120,13 @@
                 {% csrf_token %}
                 <input type="hidden" name="calendar_week_start" value="{{ booking_calendar.week_start|date:'Y-m-d' }}">
 
+                {% if booking_conflict_warning %}
+                <div class="booking-conflict-warning" role="alert" aria-live="assertive">
+                    <strong>Booking conflict detected.</strong>
+                    <span>{{ booking_conflict_warning }}</span>
+                </div>
+                {% endif %}
+
                 {% if form.non_field_errors %}
                 <div class="form-errors">
                     {{ form.non_field_errors }}

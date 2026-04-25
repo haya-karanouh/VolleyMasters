@@ -123,6 +123,12 @@
                     {% endif %}
                 </div>
 
+                <div class="court-layout-legend">
+                    <span class="court-layout-legend-item"><span class="court-layout-swatch court-layout-swatch-team"></span>{{ selected_game.team_name }}</span>
+                    <span class="court-layout-legend-item"><span class="court-layout-swatch court-layout-swatch-opponent"></span>{{ selected_game.opponent }}</span>
+                    <span class="court-layout-legend-item"><span class="court-layout-swatch court-layout-swatch-zone"></span>Rotation zones</span>
+                </div>
+
                 <div class="court-surface">
                     <div class="court-label top-label">{{ selected_game.team_name }}</div>
                     <div class="court-attack-line"></div>
@@ -131,6 +137,12 @@
                     <div class="court-label bottom-label">{{ selected_game.opponent }}</div>
 
                     {% for slot in team_slots %}
+                    <span
+                        class="court-zone-label team-zone-label"
+                        style="left: {{ slot.formation_x }}%; top: {{ slot.formation_y }}%;"
+                    >
+                        Zone {{ slot.display_order }}
+                    </span>
                     <span
                         class="court-player-dot starter-player-dot {% if not slot.has_player %}empty-court-slot{% endif %}"
                         data-team-slot="{{ slot.display_order }}"
@@ -144,12 +156,45 @@
 
                     {% for slot in opponent_slots %}
                     <span
+                        class="court-zone-label opponent-zone-label"
+                        style="left: {{ slot.formation_x }}%; top: {{ slot.formation_y }}%;"
+                    >
+                        Zone {{ slot.display_order }}
+                    </span>
+                    <span
                         class="court-player-dot opponent-player-dot {% if not slot.has_player %}empty-court-slot{% endif %}"
                         style="left: {{ slot.formation_x }}%; top: {{ slot.formation_y }}%;"
                     >
                         <span>{% if slot.has_player %}{{ slot.entry.jersey_snapshot|default:slot.entry.player.jersey_number|default:"-" }}{% endif %}</span>
                     </span>
                     {% endfor %}
+                </div>
+
+                <div class="court-layout-summary">
+                    <div class="section-title-row">
+                        <h3 class="section-title">Rendered Court Layout</h3>
+                    </div>
+                    <div class="court-layout-grid">
+                        {% for slot in team_slots %}
+                        <div class="court-layout-zone-card" data-zone-card="{{ slot.display_order }}">
+                            <span class="stat-label">Zone {{ slot.display_order }}</span>
+                            <strong data-zone-player>
+                                {% if slot.has_player %}
+                                {{ slot.entry.player.name }}
+                                {% else %}
+                                Empty slot
+                                {% endif %}
+                            </strong>
+                            <p data-zone-position>
+                                {% if slot.has_player %}
+                                {{ slot.entry.assigned_position|default:slot.entry.player.position }}
+                                {% else %}
+                                Waiting for assignment
+                                {% endif %}
+                            </p>
+                        </div>
+                        {% endfor %}
+                    </div>
                 </div>
 
                 {% if can_manage_lineup and not demo_mode %}
@@ -223,6 +268,7 @@
 
         const getOrderInput = (card) => card.querySelector('[data-order-input]');
         const getPositionSelect = (card) => card.querySelector('[data-position-select]');
+        const getZoneCard = (slotNumber) => document.querySelector(`[data-zone-card="${slotNumber}"]`);
 
         const starterCards = () => lineupCards.filter((card) => Number(getOrderInput(card)?.value || 99) <= 6);
 
@@ -272,17 +318,38 @@
                 const slotNumber = Number(slot.dataset.teamSlot);
                 const assignedCard = sortedStarters[slotNumber - 1];
                 const label = slot.querySelector('span');
+                const zoneCard = getZoneCard(slotNumber);
 
                 if (assignedCard && label) {
                     slot.dataset.entryId = assignedCard.dataset.entryId;
                     slot.setAttribute('aria-label', `${assignedCard.dataset.name} on court`);
                     label.textContent = assignedCard.dataset.jersey || '-';
                     slot.classList.remove('empty-court-slot');
+                    if (zoneCard) {
+                        const zonePlayer = zoneCard.querySelector('[data-zone-player]');
+                        const zonePosition = zoneCard.querySelector('[data-zone-position]');
+                        if (zonePlayer) {
+                            zonePlayer.textContent = assignedCard.dataset.name || 'Assigned player';
+                        }
+                        if (zonePosition) {
+                            zonePosition.textContent = getPositionSelect(assignedCard)?.value || 'Assigned role';
+                        }
+                    }
                 } else if (label) {
                     slot.removeAttribute('data-entry-id');
                     slot.removeAttribute('aria-label');
                     label.textContent = '';
                     slot.classList.add('empty-court-slot');
+                    if (zoneCard) {
+                        const zonePlayer = zoneCard.querySelector('[data-zone-player]');
+                        const zonePosition = zoneCard.querySelector('[data-zone-position]');
+                        if (zonePlayer) {
+                            zonePlayer.textContent = 'Empty slot';
+                        }
+                        if (zonePosition) {
+                            zonePosition.textContent = 'Waiting for assignment';
+                        }
+                    }
                 }
             });
         };

@@ -8,6 +8,7 @@ from django.db import models, transaction
 from django.http import HttpResponse
 from django.urls import reverse
 from datetime import datetime, timedelta
+import csv
 from django.utils.http import url_has_allowed_host_and_scheme
 from types import SimpleNamespace
 from django.utils import timezone
@@ -98,6 +99,17 @@ def user_can_view_player_stats(user, player):
 
 def user_can_manage_attendance_session(user, session):
     return user_is_admin(user) or (user.is_authenticated and session.coach_id == user.id)
+
+
+def get_booking_conflict_warning(form):
+    if not form:
+        return ''
+
+    non_field_errors = form.non_field_errors()
+    if PracticeBookingForm.CONFLICT_ERROR in non_field_errors:
+        return 'That time slot is already booked. Choose a different court or adjust the session time.'
+
+    return ''
 
 
 TEAM_HALF_TOP_BOUNDARY = 8
@@ -1160,10 +1172,53 @@ def export_statistics_view(request):
 
     team_statistics = build_team_statistics(players_queryset, selected_team)
     filename_team = team_statistics['team_label'].replace(' ', '_')
-    pdf_bytes = render_statistics_pdf(team_statistics, players_queryset)
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = f'attachment; filename="{filename_team.lower()}_statistics_report.csv"'
+    writer = csv.writer(response)
 
-    response = HttpResponse(pdf_bytes, content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="{filename_team.lower()}_statistics_report.pdf"'
+    writer.writerow(['Team Statistics Report'])
+    writer.writerow(['Team', team_statistics['team_label']])
+    writer.writerow([])
+    writer.writerow(['Metric', 'Value'])
+    writer.writerow(['Total Players', team_statistics['total_players']])
+    writer.writerow(['Active Players', team_statistics['active_players']])
+    writer.writerow(['Average Serve Percentage', team_statistics['average_serve_percentage']])
+    writer.writerow(['Average Win Rate', team_statistics['average_win_rate']])
+    writer.writerow(['Total Aces', team_statistics['total_aces']])
+    writer.writerow(['Total Blocks', team_statistics['total_blocks']])
+    writer.writerow(['Total Kills', team_statistics['total_kills']])
+    writer.writerow(['Total Receptions', team_statistics['total_receptions']])
+    writer.writerow(['Total Digs', team_statistics['total_digs']])
+    writer.writerow([])
+    writer.writerow([
+        'Player',
+        'Team',
+        'Status',
+        'Position',
+        'Total Aces',
+        'Total Blocks',
+        'Total Kills',
+        'Total Receptions',
+        'Total Digs',
+        'Service Aces',
+        'Serve Percentage',
+        'Win Rate',
+    ])
+    for player in players_queryset:
+        writer.writerow([
+            player.name,
+            player.team_name,
+            player.status,
+            player.position,
+            player.total_aces,
+            player.total_blocks,
+            player.total_kills,
+            player.total_receptions,
+            player.total_digs,
+            player.service_aces,
+            player.serve_percentage,
+            player.win_rate,
+        ])
     return response
 
 
@@ -1534,6 +1589,11 @@ def update_user_role_view(request, user_id):
 
 
 @login_required
+def assign_user_role(request, user_id):
+    return update_user_role_view(request, user_id)
+
+
+@login_required
 def deactivate_user_view(request, user_id):
     if not user_is_admin(request.user):
         raise PermissionDenied
@@ -1744,6 +1804,8 @@ def booking_view(request):
     else:
         form = PracticeBookingForm(initial=get_booking_form_initial_data(request)) if can_create_booking else None
 
+    booking_conflict_warning = get_booking_conflict_warning(form) if can_create_booking else ''
+
     bookings = PracticeBooking.objects.select_related('coach').filter(
         date__gte=week_start,
         date__lte=week_end,
@@ -1775,6 +1837,7 @@ def booking_view(request):
         'can_create_booking': can_create_booking,
         'is_read_only_booking': is_read_only_booking,
         'manageable_booking_ids': manageable_booking_ids,
+        'booking_conflict_warning': booking_conflict_warning,
     })
 
 @login_required
@@ -1795,6 +1858,7 @@ def edit_booking(request, booking_id):
     return render(request, 'myapp1/booking_form.html', {
         'form': form,
         'title': 'Edit Booking',
+        'booking_conflict_warning': get_booking_conflict_warning(form),
     })
 
 

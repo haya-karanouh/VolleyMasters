@@ -954,6 +954,35 @@ class DashboardAndBookingAccessTests(TestCase):
         self.assertContains(response, 'Existing practice')
         self.assertContains(response, 'Main Court')
 
+    def test_booking_page_displays_conflict_warning_message(self):
+        PracticeBooking.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            court='Court 1',
+            date=date(2026, 4, 15),
+            start_time=time(16, 0),
+            end_time=time(18, 0),
+            purpose='Existing practice',
+        )
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('booking'), {
+            'team_name': 'Varsity A',
+            'court': 'Court 1',
+            'date': '2026-04-15',
+            'start_time': '17:00',
+            'end_time': '19:00',
+            'purpose': 'Conflicting practice',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Booking conflict detected.')
+        self.assertContains(
+            response,
+            'That time slot is already booked. Choose a different court or adjust the session time.',
+        )
+        self.assertFalse(PracticeBooking.objects.filter(purpose='Conflicting practice').exists())
+
     def test_booking_recommendation_prefills_form(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
 
@@ -1171,7 +1200,7 @@ class DashboardAndBookingAccessTests(TestCase):
 
         self.assertNotContains(response, 'Team Trends')
 
-    def test_coach_can_export_statistics_report_as_pdf(self):
+    def test_coach_can_export_statistics_report_as_csv(self):
         VoleyPlayer.objects.create(
             name='Lina Haddad',
             dateJoined=date(2026, 1, 5),
@@ -1195,10 +1224,13 @@ class DashboardAndBookingAccessTests(TestCase):
         response = self.client.get(reverse('export_statistics') + '?team=Varsity%20A')
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertEqual(response['Content-Type'], 'text/csv')
         self.assertIn('attachment;', response['Content-Disposition'])
-        self.assertIn('.pdf"', response['Content-Disposition'])
-        self.assertTrue(response.content.startswith(b'%PDF'))
+        self.assertIn('.csv"', response['Content-Disposition'])
+        csv_text = response.content.decode('utf-8')
+        self.assertIn('Team Statistics Report', csv_text)
+        self.assertIn('Varsity A', csv_text)
+        self.assertIn('Lina Haddad', csv_text)
 
     def test_player_cannot_export_statistics_report(self):
         self.client.login(username='player@example.com', password='SecurePass123')
@@ -1625,6 +1657,20 @@ class CourtVisualizationFormationTests(TestCase):
         self.assertNotContains(response, 'Drag starters on court')
         self.assertNotContains(response, 'Court order')
 
+    def test_court_page_renders_zone_based_court_layout(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(
+            f"{reverse('court_visualization')}?team={self.game.team_name}&date={self.game.match_date.isoformat()}"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Rendered Court Layout')
+        self.assertContains(response, 'Zone 1')
+        self.assertContains(response, 'Zone 6')
+        self.assertContains(response, self.player_one.name)
+        self.assertContains(response, self.player_two.name)
+
     def test_position_changes_ignore_manual_coordinate_posts(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
 
@@ -1884,9 +1930,11 @@ class SmartTrainViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'SmartTrain')
         self.assertContains(response, 'Generate')
+        self.assertContains(response, 'Training Plan UI')
+        self.assertContains(response, 'Generate to Unlock')
         self.assertNotContains(response, 'Attendance Consistency')
         self.assertNotContains(response, 'Performance Weaknesses')
-        self.assertNotContains(response, 'Individual SmartTrain Plan')
+        self.assertNotContains(response, 'Ready to Edit')
 
     def test_coach_can_generate_recent_form_analysis(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
@@ -1898,7 +1946,8 @@ class SmartTrainViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Attendance Consistency')
         self.assertContains(response, 'Performance Weaknesses')
-        self.assertContains(response, 'Individual SmartTrain Plan')
+        self.assertContains(response, 'Training Plan UI')
+        self.assertContains(response, 'Ready to Edit')
         self.assertContains(response, self.player.name)
         self.assertContains(response, 'Last 2 tracked team dates')
         self.assertContains(response, 'Using the last 2 recorded matches plus roster totals')

@@ -14,6 +14,13 @@
             <form method="post" class="auth-form booking-form">
                 {% csrf_token %}
 
+                {% if booking_conflict_warning %}
+                <div class="booking-conflict-warning" role="alert" aria-live="assertive">
+                    <strong>Booking conflict detected.</strong>
+                    <span>{{ booking_conflict_warning }}</span>
+                </div>
+                {% endif %}
+
                 {% if form.non_field_errors %}
                 <div class="form-errors">
                     {{ form.non_field_errors }}
