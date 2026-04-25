@@ -1,0 +1,202 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}VolleyMasters - Payments{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' with menu_button_text='Menu' %}
+
+    <main class="inner-page-content">
+        <h1 class="players-page-title">Payments</h1>
+        {% if is_admin_view %}
+        <p class="players-page-subtitle">Review and validate payment records across all players.</p>
+        {% else %}
+        <p class="players-page-subtitle">Track monthly fees for your linked player and complete demo payments here.</p>
+        {% endif %}
+
+        {% if is_admin_view %}
+        <section class="content-card">
+            <div class="section-title-row">
+                <div>
+                    <h2 class="section-title">Payments Dashboard</h2>
+                    <p class="players-page-subtitle">Filter by team and validate unpaid desk payments from the admin view.</p>
+                </div>
+                <span class="small-pill active-pill">{{ admin_payments|length }} records</span>
+            </div>
+
+            <form method="get" class="auth-form payment-filter-form">
+                <div class="form-group">
+                    <label for="team_name">Team</label>
+                    <select name="team_name" id="team_name" onchange="this.form.submit()">
+                        <option value="">All teams</option>
+                        {% for team_name in team_options %}
+                        <option value="{{ team_name }}" {% if selected_team == team_name %}selected{% endif %}>{{ team_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </form>
+
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Player</th>
+                            <th>Team</th>
+                            <th>Month</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Payment Method</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for payment in admin_payments %}
+                        <tr>
+                            <td>{{ payment.player.name }}</td>
+                            <td>{{ payment.player.team_name }}</td>
+                            <td>{{ payment.month }}</td>
+                            <td>${{ payment.amount }}</td>
+                            <td>
+                                <span class="payment-status-badge {% if payment.is_paid %}payment-status-paid{% else %}payment-status-unpaid{% endif %}">
+                                    {% if payment.is_paid %}Paid{% else %}Unpaid{% endif %}
+                                </span>
+                            </td>
+                            <td>{{ payment.get_payment_method_display|default:"—" }}</td>
+                            <td>
+                                {% if payment.is_paid %}
+                                <span class="admin-note">Completed</span>
+                                {% else %}
+                                <form method="post" class="inline-action-form">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="admin_mark_paid">
+                                    <input type="hidden" name="payment_id" value="{{ payment.id }}">
+                                    <input type="hidden" name="team_name" value="{{ selected_team }}">
+                                    <button type="submit" class="small-outline-btn">Mark as Paid</button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7">No payment records found for this filter.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% else %}
+        <section class="content-card profile-summary-card">
+            <div class="profile-summary">
+                <div class="profile-avatar">{{ linked_player.name|first|default:"P" }}</div>
+                <div>
+                    <h2>{{ linked_player.name }}</h2>
+                    <p>{{ linked_player.team_name }} • Parent Portal</p>
+                </div>
+            </div>
+        </section>
+
+        <div class="two-column-layout payment-layout">
+            <section class="content-card">
+                <div class="section-title-row">
+                    <div>
+                        <h2 class="section-title">Current Payment</h2>
+                        <p class="players-page-subtitle">Review the current monthly fee and complete the payment method selection.</p>
+                    </div>
+                    {% if current_payment %}
+                        <span class="payment-status-badge {% if current_payment.is_paid %}payment-status-paid{% else %}payment-status-unpaid{% endif %}">
+                            {% if current_payment.is_paid %}Paid{% else %}Unpaid{% endif %}
+                        </span>
+                    {% endif %}
+                </div>
+
+                {% if current_payment %}
+                <div class="payment-current-card">
+                    <div class="payment-detail-grid">
+                        <div>
+                            <span class="stat-label">Month</span>
+                            <strong>{{ current_payment.month }}</strong>
+                        </div>
+                        <div>
+                            <span class="stat-label">Amount</span>
+                            <strong>${{ current_payment.amount }}</strong>
+                        </div>
+                        <div>
+                            <span class="stat-label">Due Date</span>
+                            <strong>{{ current_payment.due_date|date:"F j, Y" }}</strong>
+                        </div>
+                        <div>
+                            <span class="stat-label">Team</span>
+                            <strong>{{ linked_player.team_name }}</strong>
+                        </div>
+                    </div>
+
+                    {% if current_payment.is_paid %}
+                    <div class="payment-paid-summary">
+                        <p>Payment method: <strong>{{ current_payment.get_payment_method_display }}</strong></p>
+                        <p>Paid on: <strong>{{ current_payment.paid_at|date:"F j, Y, g:i A" }}</strong></p>
+                    </div>
+                    {% else %}
+                    <form method="post" class="auth-form payment-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="payment_id" value="{{ current_payment.id }}">
+
+                        <div class="form-group">
+                            <label for="payment_method">Payment Method</label>
+                            <select name="payment_method" id="payment_method" required>
+                                <option value="">Choose payment method</option>
+                                {% for method_value, method_label in payment_method_choices %}
+                                <option value="{{ method_value }}" {% if current_payment.payment_method == method_value %}selected{% endif %}>
+                                    {{ method_label }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <button type="submit" class="vm-btn-outline auth-btn">Pay Now</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% else %}
+                <p>No payment records found for your linked player yet.</p>
+                {% endif %}
+            </section>
+
+            <section class="content-card">
+                <h2 class="section-title">Payment History</h2>
+                <p class="players-page-subtitle">Review previous monthly fee records for this player.</p>
+
+                {% if payment_history %}
+                <div class="payment-history-list">
+                    {% for payment in payment_history %}
+                    <article class="payment-history-item">
+                        <div>
+                            <h3>{{ payment.month }}</h3>
+                            <p>${{ payment.amount }} • Due {{ payment.due_date|date:"M j, Y" }}</p>
+                            {% if payment.is_paid %}
+                            <p>{{ payment.get_payment_method_display }} • {{ payment.paid_at|date:"M j, Y, g:i A" }}</p>
+                            {% else %}
+                            <p>Awaiting payment</p>
+                            {% endif %}
+                        </div>
+                        <span class="payment-status-badge {% if payment.is_paid %}payment-status-paid{% else %}payment-status-unpaid{% endif %}">
+                            {% if payment.is_paid %}Paid{% else %}Unpaid{% endif %}
+                        </span>
+                    </article>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p>No previous payment history yet.</p>
+                {% endif %}
+            </section>
+        </div>
+        {% endif %}
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='payments' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}

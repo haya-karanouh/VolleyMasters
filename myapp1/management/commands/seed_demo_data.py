@@ -14,6 +14,7 @@ from myapp1.models import (
     Court,
     Game,
     GameLineup,
+    Payment,
     PracticeBooking,
     Team,
     UserProfile,
@@ -151,6 +152,7 @@ class Command(BaseCommand):
             self.seed_announcements(users)
             self.seed_attendance(users, players_by_team)
             self.seed_games(users, players_by_team)
+            self.seed_payments(players_by_team)
 
         self.stdout.write(self.style.SUCCESS('Demo data is ready.'))
         self.stdout.write('Login credentials:')
@@ -459,6 +461,40 @@ class Command(BaseCommand):
             )
             self.rebuild_lineup(game, players_by_team[team_name][:6])
 
+    def seed_payments(self, players_by_team):
+        base_month = timezone.localdate().replace(day=1)
+        month_specs = [
+            (-1, Decimal('145.00')),
+            (0, Decimal('150.00')),
+            (1, Decimal('155.00')),
+        ]
+
+        for team_index, (team_name, players) in enumerate(players_by_team.items()):
+            for player_index, player in enumerate(players):
+                for month_offset, base_amount in month_specs:
+                    target_month = self.shift_month(base_month, month_offset)
+                    month_label = target_month.strftime('%B %Y')
+                    due_date = self.month_end(target_month)
+                    amount = base_amount + Decimal(team_index * 5)
+                    is_paid = month_offset < 0 or (month_offset == 0 and player_index % 3 != 0)
+                    payment_method = 'desk' if is_paid and player_index % 2 == 0 else ('card' if is_paid else '')
+                    paid_at = (
+                        timezone.make_aware(datetime.combine(due_date - timedelta(days=3), time(12, 0)))
+                        if is_paid else None
+                    )
+
+                    Payment.objects.update_or_create(
+                        player=player,
+                        month=month_label,
+                        defaults={
+                            'amount': amount,
+                            'due_date': due_date,
+                            'is_paid': is_paid,
+                            'payment_method': payment_method,
+                            'paid_at': paid_at,
+                        },
+                    )
+
     def rebuild_lineup(self, game, players):
         GameLineup.objects.filter(game=game).delete()
 
@@ -511,3 +547,16 @@ class Command(BaseCommand):
     def split_name(self, full_name):
         parts = full_name.split(' ', 1)
         return parts[0], parts[1] if len(parts) > 1 else ''
+
+    def shift_month(self, month_start, offset):
+        shifted = month_start
+        if offset > 0:
+            for _ in range(offset):
+                shifted = (shifted.replace(day=28) + timedelta(days=4)).replace(day=1)
+        elif offset < 0:
+            for _ in range(abs(offset)):
+                shifted = (shifted - timedelta(days=1)).replace(day=1)
+        return shifted
+
+    def month_end(self, month_start):
+        return (month_start.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)

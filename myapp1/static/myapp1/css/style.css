@@ -1168,6 +1168,94 @@ a {
     margin-top: 10px;
 }
 
+.payment-layout {
+    align-items: start;
+}
+
+.payment-filter-form {
+    margin: 18px 0 22px 0;
+}
+
+.payment-current-card {
+    margin-top: 18px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 16px;
+    padding: 18px;
+}
+
+.payment-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.payment-detail-grid strong,
+.payment-paid-summary strong {
+    display: block;
+    margin-top: 6px;
+    color: white;
+    font-size: 1.05rem;
+}
+
+.payment-paid-summary {
+    margin-top: 18px;
+    color: rgba(255,255,255,0.82);
+}
+
+.payment-form {
+    margin-top: 18px;
+}
+
+.payment-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.payment-history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 16px;
+    padding: 16px 18px;
+}
+
+.payment-history-item h3 {
+    margin: 0 0 8px 0;
+    color: white;
+}
+
+.payment-history-item p {
+    margin: 4px 0 0 0;
+    color: rgba(255,255,255,0.78);
+}
+
+.payment-status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 88px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.95rem;
+}
+
+.payment-status-paid {
+    background: #4FBF74;
+    color: #0F2E1A;
+}
+
+.payment-status-unpaid {
+    background: #D95B5B;
+    color: white;
+}
+
 .booking-slot {
     border-radius: 14px;
     padding: 18px;
@@ -1952,6 +2040,15 @@ a {
         width: 62px;
         height: 62px;
         min-width: 62px;
+    }
+
+    .payment-detail-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .payment-history-item {
+        flex-direction: column;
+        align-items: flex-start;
     }
 }
 .logged-home-section {

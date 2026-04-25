@@ -9,6 +9,7 @@ from django.http import HttpResponse
 from django.urls import reverse
 from datetime import datetime, timedelta
 import csv
+from decimal import Decimal
 from django.utils.http import url_has_allowed_host_and_scheme
 from types import SimpleNamespace
 from django.utils import timezone
@@ -25,6 +26,7 @@ from .models import (
     Game,
     GameLineup,
     MatchStatistics,
+    Payment,
     PracticeBooking,
     SmartTrainPlan,
     Team,
@@ -110,6 +112,17 @@ def get_booking_conflict_warning(form):
         return 'That time slot is already booked. Choose a different court or adjust the session time.'
 
     return ''
+
+
+def get_parent_payment_defaults(reference_date):
+    month_label = reference_date.strftime('%B %Y')
+    next_month = reference_date.replace(day=28) + timedelta(days=4)
+    due_date = next_month.replace(day=1) - timedelta(days=1)
+    return {
+        'month': month_label,
+        'amount': Decimal('150.00'),
+        'due_date': due_date,
+    }
 
 
 TEAM_HALF_TOP_BOUNDARY = 8
@@ -1859,6 +1872,102 @@ def edit_booking(request, booking_id):
         'form': form,
         'title': 'Edit Booking',
         'booking_conflict_warning': get_booking_conflict_warning(form),
+    })
+
+
+@login_required
+def payments_view(request):
+    is_admin_view = user_is_admin(request.user)
+    is_parent_view = user_is_parent(request.user)
+
+    if not is_admin_view and not is_parent_view:
+        raise PermissionDenied
+
+    profile = ensure_profile(request.user)
+    if is_admin_view:
+        selected_team = request.GET.get('team_name', '').strip()
+        if request.method == 'POST':
+            action = request.POST.get('action')
+            selected_team = request.POST.get('team_name', '').strip()
+            if action == 'admin_mark_paid':
+                payment = get_object_or_404(Payment, id=request.POST.get('payment_id'))
+                if not payment.is_paid:
+                    payment.is_paid = True
+                    payment.paid_at = timezone.now()
+                    payment.payment_method = 'desk'
+                    payment.save(update_fields=['is_paid', 'paid_at', 'payment_method'])
+
+                redirect_url = reverse('payments')
+                if selected_team:
+                    redirect_url = f'{redirect_url}?team_name={selected_team}'
+                return redirect(redirect_url)
+
+        team_options = sorted(
+            VoleyPlayer.objects.exclude(team_name='').values_list('team_name', flat=True).distinct()
+        )
+        payments = Payment.objects.select_related('player').all().order_by('-due_date', 'player__team_name', 'player__name')
+        if selected_team:
+            payments = payments.filter(player__team_name=selected_team)
+
+        return render(request, 'myapp1/payments.html', {
+            'profile': profile,
+            'is_admin_view': True,
+            'team_options': team_options,
+            'selected_team': selected_team,
+            'admin_payments': payments,
+        })
+
+    linked_player = profile.linked_player
+    if not linked_player:
+        raise PermissionDenied
+
+    today = timezone.localdate()
+    defaults = get_parent_payment_defaults(today)
+    Payment.objects.get_or_create(
+        player=linked_player,
+        month=defaults['month'],
+        defaults={
+            'amount': defaults['amount'],
+            'due_date': defaults['due_date'],
+        },
+    )
+
+    payments = list(
+        Payment.objects.filter(player=linked_player).order_by('-due_date', '-id')
+    )
+    current_payment = next((payment for payment in payments if not payment.is_paid), payments[0] if payments else None)
+
+    if request.method == 'POST':
+        payment_id = request.POST.get('payment_id')
+        current_payment = get_object_or_404(Payment, id=payment_id, player=linked_player)
+
+        if not current_payment.is_paid:
+            selected_method = request.POST.get('payment_method', '').strip()
+            valid_methods = {choice[0] for choice in Payment.PAYMENT_METHODS}
+            if selected_method in valid_methods:
+                current_payment.payment_method = selected_method
+                current_payment.is_paid = True
+                current_payment.paid_at = timezone.now()
+                current_payment.save(update_fields=['payment_method', 'is_paid', 'paid_at'])
+            else:
+                messages.error(request, 'Select a payment method before completing the payment.')
+                return redirect('payments')
+
+        return redirect('payments')
+
+    payments = list(
+        Payment.objects.filter(player=linked_player).order_by('-due_date', '-id')
+    )
+    current_payment = next((payment for payment in payments if not payment.is_paid), payments[0] if payments else None)
+    payment_history = [payment for payment in payments if current_payment is None or payment.id != current_payment.id]
+
+    return render(request, 'myapp1/payments.html', {
+        'profile': profile,
+        'is_admin_view': False,
+        'linked_player': linked_player,
+        'current_payment': current_payment,
+        'payment_history': payment_history,
+        'payment_method_choices': Payment.PAYMENT_METHODS,
     })
 
 

@@ -17,6 +17,13 @@ from .models import (
 )
 
 
+COURT_DISPLAY_LABELS = {
+    'Court 1': 'Main Court',
+    'Court 2': 'Practice Court',
+    'Court 3': 'Training Room',
+}
+
+
 def get_team_choices():
     choices = list(VoleyPlayer.TEAM_CHOICES)
     existing_values = {value for value, _ in choices}
@@ -35,9 +42,15 @@ def get_court_choices(available_only=False):
         queryset = queryset.filter(is_available=True)
 
     if queryset.exists():
-        return [(court.name, court.name) for court in queryset]
+        return [
+            (court.name, COURT_DISPLAY_LABELS.get(court.name, court.name))
+            for court in queryset
+        ]
 
-    return list(PracticeBooking.COURT_CHOICES)
+    return [
+        (value, COURT_DISPLAY_LABELS.get(value, label))
+        for value, label in PracticeBooking.COURT_CHOICES
+    ]
 
 
 class SignUpForm(UserCreationForm):

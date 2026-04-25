@@ -1,4 +1,5 @@
 from datetime import date, time, timedelta
+from decimal import Decimal
 
 from django.contrib.auth.models import User
 from django.core import mail
@@ -7,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .forms import EmailAuthenticationForm, GameForm, PracticeBookingForm
-from .models import AdminActivityLog, Announcement, AnnouncementRead, AttendanceRecord, AttendanceSession, Game, GameLineup, MatchStatistics, PracticeBooking, SmartTrainPlan, UserProfile, VoleyPlayer
+from .models import AdminActivityLog, Announcement, AnnouncementRead, AttendanceRecord, AttendanceSession, Game, GameLineup, MatchStatistics, Payment, PracticeBooking, SmartTrainPlan, UserProfile, VoleyPlayer
 
 
 class LoginTests(TestCase):
@@ -464,6 +465,174 @@ class ParentRosterTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'No linked child found yet.')
+
+
+class ParentPaymentsTests(TestCase):
+    def setUp(self):
+        self.parent_user = User.objects.create_user(
+            username='parentpay@example.com',
+            email='parentpay@example.com',
+            password='SecurePass123',
+        )
+        self.parent_profile = UserProfile.objects.create(user=self.parent_user, role='Parent')
+        self.linked_player = VoleyPlayer.objects.create(
+            name='Nadine Khoury',
+            dateJoined=date(2026, 2, 1),
+            position='Setter',
+            jersey_number='14',
+            team_name='Under 18',
+            status='Active',
+            salary='0.00',
+            contactPerson='Parent K',
+        )
+        self.parent_profile.linked_player = self.linked_player
+        self.parent_profile.team_name = self.linked_player.team_name
+        self.parent_profile.save(update_fields=['linked_player', 'team_name'])
+
+    def test_parent_with_linked_player_can_view_payments_page(self):
+        self.client.login(username='parentpay@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('payments'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Payments')
+        self.assertContains(response, self.linked_player.name)
+        self.assertContains(response, 'Pay Now')
+
+    def test_parent_page_auto_creates_current_month_payment(self):
+        self.client.login(username='parentpay@example.com', password='SecurePass123')
+
+        self.client.get(reverse('payments'))
+
+        current_month = timezone.localdate().strftime('%B %Y')
+        payment = Payment.objects.get(player=self.linked_player, month=current_month)
+        self.assertEqual(payment.amount, Decimal('150.00'))
+        self.assertFalse(payment.is_paid)
+
+    def test_parent_can_mark_payment_paid_with_selected_method(self):
+        current_month = timezone.localdate().strftime('%B %Y')
+        payment = Payment.objects.create(
+            player=self.linked_player,
+            month=current_month,
+            amount=Decimal('150.00'),
+            due_date=timezone.localdate() + timedelta(days=7),
+        )
+        self.client.login(username='parentpay@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('payments'), {
+            'payment_id': payment.id,
+            'payment_method': 'card',
+        })
+
+        self.assertRedirects(response, reverse('payments'))
+        payment.refresh_from_db()
+        self.assertTrue(payment.is_paid)
+        self.assertEqual(payment.payment_method, 'card')
+        self.assertIsNotNone(payment.paid_at)
+
+    def test_non_parent_cannot_access_payments_page(self):
+        coach = User.objects.create_user(
+            username='coachpay@example.com',
+            email='coachpay@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=coach, role='Coach')
+        self.client.login(username='coachpay@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('payments'))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_parent_without_linked_player_cannot_access_payments_page(self):
+        self.parent_profile.linked_player = None
+        self.parent_profile.team_name = ''
+        self.parent_profile.save(update_fields=['linked_player', 'team_name'])
+        self.client.login(username='parentpay@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('payments'))
+
+        self.assertEqual(response.status_code, 403)
+
+
+class AdminPaymentsTests(TestCase):
+    def setUp(self):
+        self.admin_user = User.objects.create_user(
+            username='adminpay@example.com',
+            email='adminpay@example.com',
+            password='SecurePass123',
+            is_staff=True,
+        )
+        UserProfile.objects.create(user=self.admin_user, role='Admin')
+        self.player_one = VoleyPlayer.objects.create(
+            name='Lia Tohme',
+            dateJoined=date(2026, 2, 5),
+            position='Libero',
+            jersey_number='3',
+            team_name='Varsity A',
+            status='Active',
+            salary='0.00',
+            contactPerson='Parent L',
+        )
+        self.player_two = VoleyPlayer.objects.create(
+            name='Rana Khater',
+            dateJoined=date(2026, 2, 7),
+            position='Setter',
+            jersey_number='9',
+            team_name='JV Team',
+            status='Active',
+            salary='0.00',
+            contactPerson='Parent R',
+        )
+        self.unpaid_payment = Payment.objects.create(
+            player=self.player_one,
+            month='May 2026',
+            amount=Decimal('150.00'),
+            due_date=date(2026, 5, 31),
+        )
+        self.paid_payment = Payment.objects.create(
+            player=self.player_two,
+            month='May 2026',
+            amount=Decimal('165.00'),
+            due_date=date(2026, 5, 31),
+            is_paid=True,
+            payment_method='card',
+            paid_at=timezone.now(),
+        )
+
+    def test_admin_can_view_all_payments_table(self):
+        self.client.login(username='adminpay@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('payments'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Payments Dashboard')
+        self.assertContains(response, self.player_one.name)
+        self.assertContains(response, self.player_two.name)
+        self.assertContains(response, 'Mark as Paid')
+
+    def test_admin_can_filter_payments_by_team(self):
+        self.client.login(username='adminpay@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('payments'), {'team_name': 'Varsity A'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.player_one.name)
+        self.assertNotContains(response, self.player_two.name)
+
+    def test_admin_can_mark_unpaid_payment_as_paid_from_table(self):
+        self.client.login(username='adminpay@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('payments'), {
+            'action': 'admin_mark_paid',
+            'payment_id': self.unpaid_payment.id,
+            'team_name': 'Varsity A',
+        })
+
+        self.assertRedirects(response, f"{reverse('payments')}?team_name=Varsity A")
+        self.unpaid_payment.refresh_from_db()
+        self.assertTrue(self.unpaid_payment.is_paid)
+        self.assertEqual(self.unpaid_payment.payment_method, 'desk')
+        self.assertIsNotNone(self.unpaid_payment.paid_at)
 
 
 class AnnouncementCreationTests(TestCase):

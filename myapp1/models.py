@@ -139,6 +139,28 @@ class PracticeBooking(models.Model):
         return f'{self.team_name} - {self.court} on {self.date}'
 
 
+class Payment(models.Model):
+    PAYMENT_METHODS = [
+        ('card', 'Card'),
+        ('desk', 'Pay at Desk'),
+    ]
+
+    player = models.ForeignKey(VoleyPlayer, on_delete=models.CASCADE, related_name='payments')
+    month = models.CharField(max_length=20)
+    amount = models.DecimalField(max_digits=6, decimal_places=2)
+    is_paid = models.BooleanField(default=False)
+    due_date = models.DateField()
+    paid_at = models.DateTimeField(null=True, blank=True)
+    payment_method = models.CharField(max_length=10, choices=PAYMENT_METHODS, blank=True)
+
+    class Meta:
+        ordering = ['-due_date', '-id']
+        unique_together = ('player', 'month')
+
+    def __str__(self):
+        return f'{self.player.name} - {self.month}'
+
+
 class Announcement(models.Model):
     CATEGORY_CHOICES = [
         ('Practice', 'Practice'),

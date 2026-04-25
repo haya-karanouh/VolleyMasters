@@ -29,6 +29,11 @@
             <a href="{% url 'attendance' %}" class="menu-link {% if active_page == 'attendance' %}active-menu-link{% endif %}">Attendance</a>
             {% endif %}
         {% endif %}
+        {% if request.user.is_authenticated %}
+            {% if request.user.profile.role == 'Parent' or request.user.is_staff %}
+            <a href="{% url 'payments' %}" class="menu-link {% if active_page == 'payments' %}active-menu-link{% endif %}">Payments</a>
+            {% endif %}
+        {% endif %}
         {% if request.user.is_authenticated and request.user.is_staff %}
         <a href="{% url 'admin_panel' %}" class="menu-link {% if active_page == 'admin_panel' %}active-menu-link{% endif %}">Admin Panel</a>
         {% endif %}
