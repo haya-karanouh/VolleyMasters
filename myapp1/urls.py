@@ -74,4 +74,5 @@ urlpatterns = [
     path('match-statistics/', views.match_statistics_view, name='match_statistics'),
     path('match-statistics/list/', views.match_statistics_list_view, name='match_statistics_list'),
     path('ai-drill-review/', views.ai_drill_review_view, name='ai_drill_review'),
+    path('assign-role/<int:user_id>/', views.assign_user_role, name='assign_user_role'),
 ]

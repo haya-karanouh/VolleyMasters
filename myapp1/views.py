@@ -2,7 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import User
+from django.contrib.auth.models import User, Group
 from django.core.exceptions import PermissionDenied
 from django.db import models, transaction
 from django.http import HttpResponse
@@ -2474,6 +2474,7 @@ def match_statistics_list_view(request):
         'selected_player': player_id,
         'selected_game': game_id,
     })
+
 
 # --- Performance Gap Detection Utilities ---
 def get_player_performance_gaps(player, match_stats_qs=None, team_averages=None):
