@@ -71,6 +71,49 @@
         </section>
         {% endif %}
 
+        {% if ai_insights %}
+        <section class="content-card">
+            <div class="section-title-row">
+                <h2 class="section-title">AI Insights</h2>
+                <span class="small-pill active-pill">Personalized Recommendations</span>
+            </div>
+            <p class="players-page-subtitle">Understand your strengths and areas to focus on for improvement.</p>
+
+            {% if ai_insights.strengths %}
+            <div style="margin-bottom: 16px;">
+                <h3 class="section-title" style="font-size: 1rem; color: #16a34a;">Strengths</h3>
+                <div class="insights-row">
+                    {% for strength in ai_insights.strengths %}
+                    <div class="insight-pill" style="background-color: #dcfce7; color: #166534;">{{ strength }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if ai_insights.weaknesses %}
+            <div style="margin-bottom: 16px;">
+                <h3 class="section-title" style="font-size: 1rem; color: #dc2626;">Areas for Improvement</h3>
+                <div class="insights-row">
+                    {% for weakness in ai_insights.weaknesses %}
+                    <div class="insight-pill" style="background-color: #fee2e2; color: #991b1b;">{{ weakness }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if ai_insights.focus_areas %}
+            <div>
+                <h3 class="section-title" style="font-size: 1rem; color: #2563eb;">Suggested Focus Areas</h3>
+                <div class="insights-row">
+                    {% for focus in ai_insights.focus_areas %}
+                    <div class="insight-pill" style="background-color: #dbeafe; color: #1e40af;">{{ focus }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </section>
+        {% endif %}
+
         <section class="content-card">
             <div class="section-title-row">
                 <h2 class="section-title">Player Snapshot</h2>

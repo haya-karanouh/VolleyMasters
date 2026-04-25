@@ -961,7 +961,9 @@ def player_stats_view(request, player_id):
             'errors': team_stats.aggregate(avg=models.Avg('errors'))['avg'] or 0,
         }
     performance_gaps = get_player_performance_gaps(player, match_stats_qs, team_averages)
-    # --- End Performance Gap Detection ---
+    # --- AI Insights Generation ---
+    ai_insights = generate_ai_insights(player, match_stats_qs, team_averages)
+    # --- End AI Insights ---
     injury_risk = build_player_injury_risk(player)
 
     return render(request, 'myapp1/player_stats.html', {
@@ -970,6 +972,7 @@ def player_stats_view(request, player_id):
         'injury_risk': injury_risk,
         'can_manage_player': user_is_coach(request.user),
         'performance_gaps': performance_gaps,
+        'ai_insights': ai_insights,
     })
 
 
@@ -2038,6 +2041,79 @@ def get_player_performance_gaps(player, match_stats_qs=None, team_averages=None)
         gaps.append('High errors: Reduce mistakes in play.')
     return gaps
 
+
+def generate_ai_insights(player, match_stats_qs=None, team_averages=None):
+    """
+    Generate AI insights for a player: strengths, weaknesses, and suggested focus areas.
+    Uses player stats and performance gaps to create actionable insights.
+    """
+    insights = {
+        'strengths': [],
+        'weaknesses': [],
+        'focus_areas': []
+    }
+    
+    # Use match stats if available, else fallback to player summary
+    if match_stats_qs is not None and match_stats_qs.exists():
+        avg_points = match_stats_qs.aggregate(avg=models.Avg('points_scored'))['avg'] or 0
+        avg_assists = match_stats_qs.aggregate(avg=models.Avg('assists'))['avg'] or 0
+        avg_blocks = match_stats_qs.aggregate(avg=models.Avg('blocks'))['avg'] or 0
+        avg_aces = match_stats_qs.aggregate(avg=models.Avg('aces'))['avg'] or 0
+        avg_errors = match_stats_qs.aggregate(avg=models.Avg('errors'))['avg'] or 0
+    else:
+        avg_points = getattr(player, 'total_kills', 0)
+        avg_blocks = getattr(player, 'total_blocks', 0)
+        avg_aces = getattr(player, 'total_aces', 0)
+        avg_assists = 0
+        avg_errors = 0
+
+    # Team averages for comparison
+    team_points = team_averages['points'] if team_averages and 'points' in team_averages else 5
+    team_assists = team_averages['assists'] if team_averages and 'assists' in team_averages else 2
+    team_blocks = team_averages['blocks'] if team_averages and 'blocks' in team_averages else 2
+    team_aces = team_averages['aces'] if team_averages and 'aces' in team_averages else 1
+    team_errors = team_averages['errors'] if team_averages and 'errors' in team_averages else 3
+
+    # Strengths (above average)
+    if avg_points >= team_points:
+        insights['strengths'].append('Strong attacking ability with high points scored')
+    if avg_blocks >= team_blocks:
+        insights['strengths'].append('Effective blocker at the net')
+    if avg_aces >= team_aces:
+        insights['strengths'].append('Consistent server with good ace rate')
+    if avg_errors <= 0.7 * team_errors:
+        insights['strengths'].append('Low error count - reliable in pressure situations')
+
+    # Weaknesses (below average)
+    if avg_points < 0.7 * team_points:
+        insights['weaknesses'].append('Points scored below team average - needs attack work')
+    if avg_assists < 0.7 * team_assists:
+        insights['weaknesses'].append('Limited playmaking contribution')
+    if avg_blocks < 0.7 * team_blocks:
+        insights['weaknesses'].append('Blocking needs improvement')
+    if avg_aces < 0.7 * team_aces:
+        insights['weaknesses'].append('Serving consistency could improve')
+    if avg_errors > 1.3 * team_errors:
+        insights['weaknesses'].append('High error rate - needs to reduce unforced errors')
+
+    # Focus areas (suggested improvements)
+    if not insights['strengths']:
+        insights['focus_areas'].append('Work on all fundamental skills to build strengths')
+    if avg_points < team_points:
+        insights['focus_areas'].append('Focus on attack finishing and spiking drills')
+    if avg_blocks < team_blocks:
+        insights['focus_areas'].append('Practice blocking timing and positioning')
+    if avg_aces < team_aces:
+        insights['focus_areas'].append('Improve serve consistency and placement')
+    if avg_errors > team_errors:
+        insights['focus_areas'].append('Reduce errors through better decision making')
+
+    # If no specific weaknesses, suggest general improvement
+    if not insights['weaknesses'] and not insights['focus_areas']:
+        insights['focus_areas'].append('Maintain current performance level')
+
+    return insights
+
 # --- End Performance Gap Detection ---
 
 
@@ -2121,4 +2197,33 @@ def smarttrain_view(request):
         'generated_plan': generated_plan,
         'plan_form': plan_form,
         'saved_plan_record': saved_plan_record,
+    })
+
+
+@login_required
+def ai_drill_review_view(request):
+    """View for coaches to review, edit, and save AI-generated drills."""
+    if not user_is_coach(request.user):
+        raise PermissionDenied
+
+    ai_drill = {
+        'title': 'Serve and Receive Challenge',
+        'description': 'Players serve to zones, receivers must pass to target. Rotate after each serve. Focus: accuracy and communication.'
+    }
+
+    if request.method == 'POST':
+        form = DrillForm(request.POST)
+        if form.is_valid():
+            drill = form.save(commit=False)
+            drill.created_by = request.user
+            drill.is_ai_generated = True
+            drill.save()
+            messages.success(request, 'Drill saved successfully!')
+            return redirect('ai_drill_review')
+    else:
+        form = DrillForm(initial=ai_drill)
+
+    return render(request, 'myapp1/ai_drill_review.html', {
+        'form': form,
+        'ai_drill': ai_drill,
     })
