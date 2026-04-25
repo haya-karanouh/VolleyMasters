@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth import login, logout
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User, Group
 from django.core.exceptions import PermissionDenied
 from django.db import models, transaction
@@ -55,10 +55,12 @@ def ensure_profile(user):
 
 
 def user_is_admin(user):
+    """Check if the user is an Admin."""
     return user.is_authenticated and (user.is_staff or user.is_superuser)
 
 
 def user_is_coach(user):
+    """Check if the user is a Coach."""
     if not user.is_authenticated:
         return False
     if user_is_admin(user):
@@ -70,6 +72,20 @@ def user_is_coach(user):
 def user_can_manage_game(user, game):
     return user_is_admin(user) or (user.is_authenticated and game.coach_id == user.id)
 
+
+def user_is_player(user):
+    """Check if the user is a Player."""
+    if not user.is_authenticated:
+        return False
+    profile = ensure_profile(user)
+    return profile.role == 'Player'
+
+def user_is_parent(user):
+    """Check if the user is a Parent."""
+    if not user.is_authenticated:
+        return False
+    profile = ensure_profile(user)
+    return profile.role == 'Parent'
 
 def user_can_view_player_stats(user, player):
     if not user.is_authenticated:
