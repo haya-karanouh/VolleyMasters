@@ -68,7 +68,25 @@ class UserProfile(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.role}"
-    
+
+
+class AdminActivityLog(models.Model):
+    admin_user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='admin_activity_logs',
+    )
+    action = models.CharField(max_length=120)
+    target_type = models.CharField(max_length=50, blank=True)
+    target_label = models.CharField(max_length=150, blank=True)
+    details = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.admin_user.username} - {self.action}"
 
 
 class Team(models.Model):
@@ -142,6 +160,27 @@ class Announcement(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class AnnouncementRead(models.Model):
+    announcement = models.ForeignKey(
+        Announcement,
+        on_delete=models.CASCADE,
+        related_name='read_receipts',
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='announcement_reads',
+    )
+    read_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-read_at']
+        unique_together = ('announcement', 'user')
+
+    def __str__(self):
+        return f"{self.user.username} read {self.announcement.title}"
 
 
 class AttendanceSession(models.Model):

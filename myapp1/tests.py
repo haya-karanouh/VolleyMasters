@@ -6,8 +6,8 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .forms import EmailAuthenticationForm, PracticeBookingForm
-from .models import Announcement, AttendanceRecord, AttendanceSession, Game, GameLineup, MatchStatistics, PracticeBooking, SmartTrainPlan, UserProfile, VoleyPlayer
+from .forms import EmailAuthenticationForm, GameForm, PracticeBookingForm
+from .models import AdminActivityLog, Announcement, AnnouncementRead, AttendanceRecord, AttendanceSession, Game, GameLineup, MatchStatistics, PracticeBooking, SmartTrainPlan, UserProfile, VoleyPlayer
 
 
 class LoginTests(TestCase):
@@ -480,6 +480,11 @@ class AnnouncementCreationTests(TestCase):
             email='other@example.com',
             password='SecurePass123',
         )
+        self.player = User.objects.create_user(
+            username='player@example.com',
+            email='player@example.com',
+            password='SecurePass123',
+        )
 
     def test_announcements_page_is_visible_without_login(self):
         response = self.client.get(reverse('announcements'))
@@ -676,6 +681,80 @@ class AnnouncementCreationTests(TestCase):
         announcement.refresh_from_db()
         self.assertFalse(announcement.is_archived)
 
+    def test_logged_in_user_can_mark_announcement_as_read(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
+        UserProfile.objects.create(user=self.player, role='Player')
+        announcement = Announcement.objects.create(
+            author=self.coach,
+            title='Read Me',
+            category='General',
+            team_name='Varsity A',
+            message='Track that this announcement was viewed.',
+        )
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('mark_announcement_read', args=[announcement.id]))
+
+        self.assertRedirects(response, reverse('announcements'))
+        self.assertTrue(
+            AnnouncementRead.objects.filter(announcement=announcement, user=self.player).exists()
+        )
+
+    def test_mark_announcement_read_requires_login(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
+        announcement = Announcement.objects.create(
+            author=self.coach,
+            title='Protected Read',
+            category='General',
+            team_name='Varsity A',
+            message='Login required to mark this as read.',
+        )
+
+        response = self.client.post(reverse('mark_announcement_read', args=[announcement.id]))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('login'), response['Location'])
+        self.assertFalse(AnnouncementRead.objects.filter(announcement=announcement).exists())
+
+    def test_announcements_page_shows_read_state_for_current_user(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
+        UserProfile.objects.create(user=self.player, role='Player')
+        announcement = Announcement.objects.create(
+            author=self.coach,
+            title='Match Reminder',
+            category='General',
+            team_name='Varsity A',
+            message='Please arrive 30 minutes early.',
+        )
+        AnnouncementRead.objects.create(announcement=announcement, user=self.player)
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('announcements'))
+
+        self.assertContains(response, 'Read')
+        self.assertContains(response, 'Viewed')
+        self.assertNotContains(response, 'Mark as Read')
+
+    def test_marking_announcement_as_read_is_idempotent(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
+        UserProfile.objects.create(user=self.player, role='Player')
+        announcement = Announcement.objects.create(
+            author=self.coach,
+            title='Single Receipt',
+            category='General',
+            team_name='Varsity A',
+            message='This should only create one read receipt.',
+        )
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        self.client.post(reverse('mark_announcement_read', args=[announcement.id]))
+        self.client.post(reverse('mark_announcement_read', args=[announcement.id]))
+
+        self.assertEqual(
+            AnnouncementRead.objects.filter(announcement=announcement, user=self.player).count(),
+            1,
+        )
+
 
 class AdminUserDeactivationTests(TestCase):
     def setUp(self):
@@ -712,6 +791,12 @@ class AdminUserDeactivationTests(TestCase):
         self.assertRedirects(response, reverse('admin_panel'))
         self.coach.refresh_from_db()
         self.assertFalse(self.coach.is_active)
+        self.assertTrue(
+            AdminActivityLog.objects.filter(
+                action='Deactivated user',
+                target_label=self.coach.username,
+            ).exists()
+        )
 
     def test_inactive_user_cannot_login(self):
         self.coach.is_active = False
@@ -738,6 +823,56 @@ class AdminUserDeactivationTests(TestCase):
         self.assertRedirects(response, reverse('admin_panel'))
         self.admin.refresh_from_db()
         self.assertTrue(self.admin.is_active)
+
+    def test_admin_panel_shows_activity_log_entries(self):
+        AdminActivityLog.objects.create(
+            admin_user=self.admin,
+            action='Created team',
+            target_type='Team',
+            target_label='Varsity B',
+            details='No description provided.',
+        )
+        self.client.login(username='admin@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('admin_panel'))
+
+        self.assertContains(response, 'Admin Activity Log')
+        self.assertContains(response, 'Created team')
+        self.assertContains(response, 'Varsity B')
+
+    def test_admin_role_update_creates_activity_log(self):
+        self.client.login(username='admin@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('update_user_role', args=[self.coach.id]), {
+            'role': 'Coach',
+            'linked_player': '',
+            'team_name': 'Varsity A',
+        })
+
+        self.assertRedirects(response, reverse('admin_panel'))
+        self.assertTrue(
+            AdminActivityLog.objects.filter(
+                action='Updated user access',
+                target_label=self.coach.username,
+            ).exists()
+        )
+
+    def test_admin_creating_team_adds_activity_log_entry(self):
+        self.client.login(username='admin@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('admin_panel'), {
+            'action': 'create_team',
+            'team-name': 'Varsity B',
+            'team-description': 'Second competitive squad',
+        })
+
+        self.assertRedirects(response, reverse('admin_panel'))
+        self.assertTrue(
+            AdminActivityLog.objects.filter(
+                action='Created team',
+                target_label='Varsity B',
+            ).exists()
+        )
 
 
 class DashboardAndBookingAccessTests(TestCase):
@@ -785,20 +920,22 @@ class DashboardAndBookingAccessTests(TestCase):
 
     def test_coach_can_create_booking(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
+        booking_date = date(2026, 4, 15)
+        booking_week_start = booking_date - timedelta(days=booking_date.weekday())
 
         response = self.client.post(reverse('booking'), {
             'team_name': 'Varsity A',
             'court': 'Court 1',
-            'date': '2026-04-15',
+            'date': booking_date.isoformat(),
             'start_time': '17:00',
             'end_time': '19:00',
             'purpose': 'Serve receive',
         })
 
-        self.assertRedirects(response, reverse('booking'))
+        self.assertRedirects(response, f"{reverse('booking')}?week_start={booking_week_start.isoformat()}")
         self.assertEqual(PracticeBooking.objects.count(), 1)
 
-    def test_booking_page_shows_recommendations_that_skip_conflicts(self):
+    def test_booking_page_shows_weekly_calendar_with_existing_booking_block(self):
         today = timezone.localdate()
         PracticeBooking.objects.create(
             coach=self.coach,
@@ -813,12 +950,9 @@ class DashboardAndBookingAccessTests(TestCase):
 
         response = self.client.get(reverse('booking'))
 
-        self.assertContains(response, 'Recommended Slots')
-        self.assertNotContains(
-            response,
-            f'?team_name=Varsity+A&court=Court+1&date={today.isoformat()}&start_time=16%3A00&end_time=18%3A00&purpose=Team+practice',
-            html=False,
-        )
+        self.assertContains(response, 'Week of')
+        self.assertContains(response, 'Existing practice')
+        self.assertContains(response, 'Main Court')
 
     def test_booking_recommendation_prefills_form(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
@@ -839,13 +973,14 @@ class DashboardAndBookingAccessTests(TestCase):
 
     def test_coach_can_create_game_record_from_dashboard(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
+        target_date = timezone.localdate() + timedelta(days=1)
 
         response = self.client.post(reverse('dashboard'), {
             'action': 'create_game',
             'team_name': 'Varsity A',
             'opponent': 'Byblos Waves',
             'court': 'Court 1',
-            'match_date': '2026-04-25',
+            'match_date': target_date.isoformat(),
             'start_time': '18:00',
             'end_time': '20:00',
             'status': 'Scheduled',
@@ -857,13 +992,63 @@ class DashboardAndBookingAccessTests(TestCase):
         self.assertEqual(game.coach, self.coach)
         self.assertEqual(game.team_name, 'Varsity A')
 
+    def test_dashboard_shows_slot_availability_with_hover_details(self):
+        target_date = timezone.localdate() + timedelta(days=1)
+        PracticeBooking.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            court='Court 1',
+            date=target_date,
+            start_time=time(17, 0),
+            end_time=time(19, 0),
+            purpose='Existing practice',
+        )
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('dashboard'))
+
+        self.assertContains(response, 'Weekly Court Availability')
+        self.assertContains(response, 'Available courts:')
+        self.assertContains(response, 'Existing practice')
+
+    def test_dashboard_rejects_court_slot_that_is_already_reserved(self):
+        target_date = timezone.localdate() + timedelta(days=1)
+        PracticeBooking.objects.create(
+            coach=self.coach,
+            team_name='Varsity A',
+            court='Court 1',
+            date=target_date,
+            start_time=time(17, 0),
+            end_time=time(19, 0),
+            purpose='Existing practice',
+        )
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('dashboard'), {
+            'action': 'create_game',
+            'team_name': 'Varsity A',
+            'opponent': 'Cedars Club',
+            'court': 'Court 1',
+            'match_date': target_date.isoformat(),
+            'start_time': '17:00',
+            'end_time': '19:00',
+            'status': 'Scheduled',
+            'notes': 'This should conflict',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, GameForm.COURT_CONFLICT_ERROR)
+        self.assertFalse(Game.objects.filter(opponent='Cedars Club').exists())
+
     def test_dashboard_only_shows_upcoming_games(self):
+        yesterday = timezone.localdate() - timedelta(days=1)
+        tomorrow = timezone.localdate() + timedelta(days=1)
         Game.objects.create(
             coach=self.coach,
             team_name='Varsity A',
             opponent='Yesterday Club',
             court='Court 1',
-            match_date=date(2026, 4, 19),
+            match_date=yesterday,
             start_time=time(18, 0),
             end_time=time(20, 0),
             status='Scheduled',
@@ -873,7 +1058,7 @@ class DashboardAndBookingAccessTests(TestCase):
             team_name='Varsity A',
             opponent='Tomorrow Club',
             court='Court 2',
-            match_date=date(2026, 4, 21),
+            match_date=tomorrow,
             start_time=time(18, 0),
             end_time=time(20, 0),
             status='Scheduled',
@@ -886,6 +1071,7 @@ class DashboardAndBookingAccessTests(TestCase):
         self.assertNotContains(response, 'Yesterday Club')
 
     def test_player_only_sees_games_for_linked_team(self):
+        upcoming_date = timezone.localdate() + timedelta(days=1)
         linked_player = VoleyPlayer.objects.create(
             name='Lina Haddad',
             dateJoined=date(2026, 1, 5),
@@ -904,7 +1090,7 @@ class DashboardAndBookingAccessTests(TestCase):
             team_name='Varsity A',
             opponent='Visible Team',
             court='Court 1',
-            match_date=date(2026, 4, 22),
+            match_date=upcoming_date,
             start_time=time(17, 0),
             end_time=time(19, 0),
             status='Scheduled',
@@ -914,7 +1100,7 @@ class DashboardAndBookingAccessTests(TestCase):
             team_name='JV Team',
             opponent='Hidden Team',
             court='Court 2',
-            match_date=date(2026, 4, 22),
+            match_date=upcoming_date,
             start_time=time(19, 0),
             end_time=time(21, 0),
             status='Scheduled',
@@ -1021,7 +1207,7 @@ class DashboardAndBookingAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
-    def test_coach_sees_injury_risk_watch_on_dashboard(self):
+    def test_dashboard_hides_workload_watch(self):
         today = timezone.localdate()
         monitored_player = VoleyPlayer.objects.create(
             name='Rami Tarek',
@@ -1062,9 +1248,8 @@ class DashboardAndBookingAccessTests(TestCase):
 
         response = self.client.get(reverse('dashboard') + '?team=Varsity%20A')
 
-        self.assertContains(response, 'Injury Risk Watch')
-        self.assertContains(response, 'High Risk')
-        self.assertContains(response, 'Rami Tarek')
+        self.assertNotContains(response, 'Workload Watch')
+        self.assertNotContains(response, 'Heavy Load')
 
 
 class PasswordResetFlowTests(TestCase):
@@ -1393,7 +1578,7 @@ class CourtVisualizationFormationTests(TestCase):
             jersey_snapshot='4',
             display_order=1,
             formation_x=20,
-            formation_y=72,
+            formation_y=18,
         )
         self.entry_two = GameLineup.objects.create(
             game=self.game,
@@ -1402,22 +1587,20 @@ class CourtVisualizationFormationTests(TestCase):
             jersey_snapshot='8',
             display_order=2,
             formation_x=50,
-            formation_y=72,
+            formation_y=18,
         )
 
-    def test_coach_can_save_dragged_formation_positions(self):
+    def test_coach_can_save_position_based_lineup_layout(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
 
         response = self.client.post(reverse('court_visualization'), {
             'game_id': str(self.game.id),
-            f'order_{self.entry_one.id}': '1',
-            f'position_{self.entry_one.id}': 'Setter',
+            f'position_{self.entry_one.id}': 'Outside Hitter',
             f'formation_x_{self.entry_one.id}': '34',
-            f'formation_y_{self.entry_one.id}': '61',
-            f'order_{self.entry_two.id}': '2',
-            f'position_{self.entry_two.id}': 'Outside Hitter',
+            f'formation_y_{self.entry_one.id}': '24',
+            f'position_{self.entry_two.id}': 'Setter',
             f'formation_x_{self.entry_two.id}': '68',
-            f'formation_y_{self.entry_two.id}': '44',
+            f'formation_y_{self.entry_two.id}': '40',
         })
 
         self.assertRedirects(
@@ -1426,25 +1609,34 @@ class CourtVisualizationFormationTests(TestCase):
         )
         self.entry_one.refresh_from_db()
         self.entry_two.refresh_from_db()
-        self.assertEqual(self.entry_one.formation_x, 34)
-        self.assertEqual(self.entry_one.formation_y, 61)
-        self.assertEqual(self.entry_two.formation_x, 68)
-        self.assertEqual(self.entry_two.formation_y, 44)
+        self.assertEqual(self.entry_two.display_order, 1)
+        self.assertEqual((self.entry_two.formation_x, self.entry_two.formation_y), (20, 18))
+        self.assertEqual(self.entry_one.display_order, 2)
+        self.assertEqual((self.entry_one.formation_x, self.entry_one.formation_y), (50, 18))
 
-    def test_overlapping_starters_are_rejected_when_saving_formation(self):
+    def test_manual_drag_copy_is_hidden_from_court_page(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(
+            f"{reverse('court_visualization')}?team={self.game.team_name}&date={self.game.match_date.isoformat()}"
+        )
+
+        self.assertContains(response, "Changing a starter's position updates the court preview below.")
+        self.assertNotContains(response, 'Drag starters on court')
+        self.assertNotContains(response, 'Court order')
+
+    def test_position_changes_ignore_manual_coordinate_posts(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
 
         response = self.client.post(reverse('court_visualization'), {
             'game_id': str(self.game.id),
-            f'order_{self.entry_one.id}': '1',
             f'position_{self.entry_one.id}': 'Setter',
-            f'formation_x_{self.entry_one.id}': '40',
-            f'formation_y_{self.entry_one.id}': '50',
-            f'order_{self.entry_two.id}': '2',
+            f'formation_x_{self.entry_one.id}': '34',
+            f'formation_y_{self.entry_one.id}': '70',
             f'position_{self.entry_two.id}': 'Outside Hitter',
-            f'formation_x_{self.entry_two.id}': '45',
-            f'formation_y_{self.entry_two.id}': '54',
-        }, follow=True)
+            f'formation_x_{self.entry_two.id}': '68',
+            f'formation_y_{self.entry_two.id}': '80',
+        })
 
         self.assertRedirects(
             response,
@@ -1452,12 +1644,44 @@ class CourtVisualizationFormationTests(TestCase):
         )
         self.entry_one.refresh_from_db()
         self.entry_two.refresh_from_db()
-        self.assertEqual(self.entry_one.formation_x, 20)
-        self.assertEqual(self.entry_one.formation_y, 72)
-        self.assertEqual(self.entry_two.formation_x, 50)
-        self.assertEqual(self.entry_two.formation_y, 72)
-        messages = list(response.context['messages'])
-        self.assertTrue(any('overlaps with' in str(message) for message in messages))
+        self.assertEqual((self.entry_one.formation_x, self.entry_one.formation_y), (20, 18))
+        self.assertEqual((self.entry_two.formation_x, self.entry_two.formation_y), (50, 18))
+
+    def test_existing_lower_half_positions_are_normalized_to_team_half(self):
+        self.entry_one.formation_y = 82
+        self.entry_two.formation_y = 76
+        self.entry_one.save(update_fields=['formation_y'])
+        self.entry_two.save(update_fields=['formation_y'])
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(
+            f"{reverse('court_visualization')}?team={self.game.team_name}&date={self.game.match_date.isoformat()}"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.entry_one.refresh_from_db()
+        self.entry_two.refresh_from_db()
+        self.assertEqual(self.entry_one.formation_y, 18)
+        self.assertEqual(self.entry_two.formation_y, 24)
+
+    def test_overlapping_saved_starters_are_respaced_on_load(self):
+        self.entry_one.formation_x = 20
+        self.entry_one.formation_y = 22
+        self.entry_two.formation_x = 20
+        self.entry_two.formation_y = 28
+        self.entry_one.save(update_fields=['formation_x', 'formation_y'])
+        self.entry_two.save(update_fields=['formation_x', 'formation_y'])
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(
+            f"{reverse('court_visualization')}?team={self.game.team_name}&date={self.game.match_date.isoformat()}"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.entry_one.refresh_from_db()
+        self.entry_two.refresh_from_db()
+        self.assertEqual((self.entry_one.formation_x, self.entry_one.formation_y), (20, 18))
+        self.assertEqual((self.entry_two.formation_x, self.entry_two.formation_y), (50, 18))
 
 
 class PlayerStatsViewTests(TestCase):
@@ -1526,7 +1750,7 @@ class PlayerStatsViewTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
-    def test_player_stats_shows_injury_risk_indicator(self):
+    def test_player_stats_hides_workload_watch(self):
         today = timezone.localdate()
         self.player.status = 'Injured'
         self.player.save(update_fields=['status'])
@@ -1541,9 +1765,8 @@ class PlayerStatsViewTests(TestCase):
 
         response = self.client.get(reverse('player_stats', args=[self.player.id]))
 
-        self.assertContains(response, 'Injury Risk Indicator')
-        self.assertContains(response, 'High')
-        self.assertContains(response, 'Player is already marked injured')
+        self.assertNotContains(response, 'Workload Watch')
+        self.assertNotContains(response, 'Player is already marked injured')
 
 
 class SmartTrainViewTests(TestCase):

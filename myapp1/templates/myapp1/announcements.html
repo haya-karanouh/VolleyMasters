@@ -80,7 +80,12 @@
                 <div class="announcement-card">
                     <div class="announcement-heading-row">
                         <h3>{{ announcement.title }}</h3>
-                        <span class="small-pill active-pill">{{ announcement.category }}</span>
+                        <div class="announcement-pill-row">
+                            <span class="small-pill active-pill">{{ announcement.category }}</span>
+                            {% if request.user.is_authenticated and announcement.is_read_by_user %}
+                            <span class="small-pill read-status-pill">Read</span>
+                            {% endif %}
+                        </div>
                     </div>
 
                     <div class="mini-profile-chip" style="margin-bottom: 10px;">
@@ -101,15 +106,26 @@
 
                     <p>{{ announcement.message }}</p>
 
-                    {% if announcement.author == request.user %}
                     <div class="announcement-actions">
+                        {% if request.user.is_authenticated %}
+                            {% if not announcement.is_read_by_user %}
+                            <form method="post" action="{% url 'mark_announcement_read' announcement.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="small-outline-btn">Mark as Read</button>
+                            </form>
+                            {% else %}
+                            <span class="small-pill read-status-pill">Viewed</span>
+                            {% endif %}
+                        {% endif %}
+
+                    {% if announcement.author == request.user %}
                         <a href="{% url 'edit_announcement' announcement.id %}" class="small-outline-btn">Edit</a>
                         <form method="post" action="{% url 'archive_announcement' announcement.id %}">
                             {% csrf_token %}
                             <button type="submit" class="small-outline-btn archive-btn">Archive</button>
                         </form>
-                    </div>
                     {% endif %}
+                    </div>
                 </div>
                 {% empty %}
                 <div class="empty-state-card">

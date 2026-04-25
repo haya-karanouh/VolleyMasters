@@ -43,20 +43,6 @@
                     </div>
                 </div>
 
-                <div class="roster-divider"></div>
-
-                <div class="player-card-meta">
-                    <div class="meta-block">
-                        <span class="meta-label">Injury Risk</span>
-                        <p class="meta-value {{ player.risk_indicator.accent_class }}">{{ player.risk_indicator.level }}</p>
-                    </div>
-
-                    <div class="meta-block meta-block-right">
-                        <span class="meta-label">Why</span>
-                        <p class="meta-value">{{ player.risk_indicator.reason }}</p>
-                    </div>
-                </div>
-
                 <div class="player-card-actions">
                     {% if player.can_view_stats %}
                     <a href="{% url 'player_stats' player.id %}" class="player-card-btn">

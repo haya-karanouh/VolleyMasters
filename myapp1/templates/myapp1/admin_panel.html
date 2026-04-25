@@ -243,6 +243,35 @@
                 </table>
             </div>
         </section>
+
+        <section class="content-card">
+            <div class="section-title-row">
+                <h2 class="section-title">Admin Activity Log</h2>
+                <span class="small-pill active-pill">Latest 12</span>
+            </div>
+
+            <div class="session-list">
+                {% for log_entry in admin_activity_logs %}
+                <div class="session-item booking-item">
+                    <div>
+                        <strong>{{ log_entry.action }}</strong>
+                        <p>{{ log_entry.created_at|date:"F j, Y" }} at {{ log_entry.created_at|time:"g:i A" }}</p>
+                        <p>{{ log_entry.admin_user.get_full_name|default:log_entry.admin_user.username }}</p>
+                        {% if log_entry.target_type or log_entry.target_label %}
+                        <p>{{ log_entry.target_type }}: {{ log_entry.target_label }}</p>
+                        {% endif %}
+                        {% if log_entry.details %}
+                        <p>{{ log_entry.details }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <div class="empty-state-card">
+                    <p>No admin activity has been logged yet.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
     </main>
 
     {% include 'myapp1/includes/menu_overlay.html' with active_page='admin_panel' %}

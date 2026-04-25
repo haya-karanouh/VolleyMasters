@@ -155,51 +155,6 @@
         </section>
         {% endif %}
 
-        {% if injury_risk_summary %}
-        <section class="section-block">
-            <div class="section-title-row">
-                <h2 class="section-title">Injury Risk Watch</h2>
-                <span class="small-pill active-pill">{{ selected_team|default:"all"|title }}</span>
-            </div>
-
-            <div class="booking-grid">
-                <div class="booking-slot yellow-slot">
-                    High Risk
-                    <div>{{ injury_risk_summary.high }}</div>
-                </div>
-                <div class="booking-slot blue-slot">
-                    Moderate Risk
-                    <div>{{ injury_risk_summary.moderate }}</div>
-                </div>
-                <div class="booking-slot green-slot">
-                    Low Risk
-                    <div>{{ injury_risk_summary.low }}</div>
-                </div>
-            </div>
-
-            <div class="session-list" style="margin-top: 18px;">
-                {% for player in injury_risk_watchlist %}
-                <div class="session-item booking-item">
-                    <div>
-                        <strong>{{ player.name }}</strong>
-                        <p>{{ player.position }} | {{ player.team_name }}</p>
-                        <p>{{ player.risk_indicator.reason }}</p>
-                    </div>
-
-                    <a href="{% url 'player_stats' player.id %}" class="small-outline-btn {{ player.risk_indicator.accent_class }}">
-                        {{ player.risk_indicator.level }} Risk
-                    </a>
-                </div>
-                {% empty %}
-                <div class="empty-state-card">
-                    <p>No injury risk indicators available yet.</p>
-                </div>
-                {% endfor %}
-            </div>
-        </section>
-        {% endif %}
-
-       
     <section class="section-block">
     <div class="section-title-row">
         <h2 class="section-title">Upcoming Games</h2>
@@ -217,12 +172,13 @@
     <div class="two-column-layout">
         {% if can_manage_games %}
         <section class="content-card">
-            <h2 class="section-title">Create Game Record</h2>
-            <p class="players-page-subtitle">Add the next match so your schedule, lineup, and team view stay organized.</p>
+            <h2 class="section-title">Court Slot Planner</h2>
+            <p class="players-page-subtitle">Pick a slot from the weekly calendar, hover to check availability, then save the court reservation in your name.</p>
 
             <form method="post" class="auth-form">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="create_game">
+                <input type="hidden" name="status" value="Scheduled">
 
                 {% if game_form.non_field_errors %}
                 <div class="form-errors">
@@ -231,13 +187,72 @@
                 {% endif %}
 
                 <div class="form-group">
+                    <label>Weekly Court Availability</label>
+                    <div class="schedule-board-wrap">
+                        <div class="schedule-board">
+                            <div class="schedule-header schedule-time-label">Time</div>
+                            {% for calendar_date in schedule_calendar.dates %}
+                            <div class="schedule-header">
+                                <strong>{{ calendar_date|date:"D" }}</strong>
+                                <span>{{ calendar_date|date:"M j" }}</span>
+                            </div>
+                            {% endfor %}
+
+                            {% for row in schedule_calendar.rows %}
+                            <div class="schedule-time-label">{{ row.label }}</div>
+                            {% for slot in row.slots %}
+                            <button
+                                type="button"
+                                class="schedule-slot schedule-slot-{{ slot.status }} {% if selected_schedule_slot and selected_schedule_slot.match_date == slot.date|date:'Y-m-d' and selected_schedule_slot.start_time == slot.start_time and selected_schedule_slot.end_time == slot.end_time %}is-selected-slot{% endif %}"
+                                data-schedule-slot
+                                data-date="{{ slot.date|date:'Y-m-d' }}"
+                                data-start="{{ slot.start_time }}"
+                                data-end="{{ slot.end_time }}"
+                                data-courts="{{ slot.available_courts|join:'|' }}"
+                                title="{{ slot.tooltip }}"
+                                {% if not slot.available_courts %}disabled{% endif %}
+                            >
+                                <span class="schedule-slot-status">
+                                    {% if slot.available_courts %}
+                                        {{ slot.availability_label }}
+                                    {% else %}
+                                        Booked
+                                    {% endif %}
+                                </span>
+                            </button>
+                            {% endfor %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <p class="players-page-subtitle small-subtitle">Hover a slot to see available courts and any current reservations. Click a slot to load its courts below.</p>
+                </div>
+
+                <div class="content-card schedule-selection-summary">
+                    <span class="stat-label">Selected Slot</span>
+                    <h3 data-selected-slot-label>
+                        {% if selected_schedule_slot %}
+                            {{ selected_schedule_slot.match_date }} | {{ selected_schedule_slot.start_time }} - {{ selected_schedule_slot.end_time }}
+                        {% else %}
+                            No slot selected yet
+                        {% endif %}
+                    </h3>
+                    <p data-selected-slot-meta>
+                        {% if selected_schedule_slot.court %}
+                            Court: {{ selected_schedule_slot.court }}
+                        {% else %}
+                            Choose an open slot, then pick one of its available courts.
+                        {% endif %}
+                    </p>
+                </div>
+
+                <div class="form-group">
                     <label for="{{ game_form.team_name.id_for_label }}">Team</label>
                     {{ game_form.team_name }}
                     {{ game_form.team_name.errors }}
                 </div>
 
                 <div class="form-group">
-                    <label for="{{ game_form.opponent.id_for_label }}">Opponent</label>
+                    <label for="{{ game_form.opponent.id_for_label }}">Title / Opponent</label>
                     {{ game_form.opponent }}
                     {{ game_form.opponent.errors }}
                 </div>
@@ -248,31 +263,14 @@
                     {{ game_form.court.errors }}
                 </div>
 
-                <div class="form-group">
-                    <label for="{{ game_form.match_date.id_for_label }}">Match Date</label>
+                <div class="scheduler-hidden-fields">
                     {{ game_form.match_date }}
-                    {{ game_form.match_date.errors }}
+                    {{ game_form.start_time }}
+                    {{ game_form.end_time }}
                 </div>
-
-                <div class="booking-time-row">
-                    <div class="form-group">
-                        <label for="{{ game_form.start_time.id_for_label }}">Start Time</label>
-                        {{ game_form.start_time }}
-                        {{ game_form.start_time.errors }}
-                    </div>
-
-                    <div class="form-group">
-                        <label for="{{ game_form.end_time.id_for_label }}">End Time</label>
-                        {{ game_form.end_time }}
-                        {{ game_form.end_time.errors }}
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label for="{{ game_form.status.id_for_label }}">Status</label>
-                    {{ game_form.status }}
-                    {{ game_form.status.errors }}
-                </div>
+                {{ game_form.match_date.errors }}
+                {{ game_form.start_time.errors }}
+                {{ game_form.end_time.errors }}
 
                 <div class="form-group">
                     <label for="{{ game_form.notes.id_for_label }}">Notes</label>
@@ -280,7 +278,7 @@
                     {{ game_form.notes.errors }}
                 </div>
 
-                <button type="submit" class="vm-btn-outline auth-btn">Save Game Record</button>
+                <button type="submit" class="vm-btn-outline auth-btn">Save Court Reservation</button>
             </form>
         </section>
         {% endif %}
@@ -336,4 +334,88 @@
 
 {% block scripts %}
 {% include 'myapp1/includes/menu_script.html' %}
+{% if can_manage_games %}
+<script>
+    (function () {
+        const slotButtons = Array.from(document.querySelectorAll('[data-schedule-slot]'));
+        if (!slotButtons.length) {
+            return;
+        }
+
+        const courtSelect = document.getElementById('{{ game_form.court.id_for_label }}');
+        const dateInput = document.getElementById('{{ game_form.match_date.id_for_label }}');
+        const startInput = document.getElementById('{{ game_form.start_time.id_for_label }}');
+        const endInput = document.getElementById('{{ game_form.end_time.id_for_label }}');
+        const selectedLabel = document.querySelector('[data-selected-slot-label]');
+        const selectedMeta = document.querySelector('[data-selected-slot-meta]');
+
+        const setCourtOptions = (courts, selectedCourt) => {
+            if (!courtSelect) {
+                return;
+            }
+
+            courtSelect.innerHTML = '';
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = courts.length ? 'Choose available court' : 'No courts available in this slot';
+            courtSelect.appendChild(placeholder);
+
+            courts.forEach((courtName) => {
+                const option = document.createElement('option');
+                option.value = courtName;
+                option.textContent = courtName;
+                if (selectedCourt && selectedCourt === courtName) {
+                    option.selected = true;
+                }
+                courtSelect.appendChild(option);
+            });
+
+            if (courts.length === 1) {
+                courtSelect.value = courts[0];
+            } else if (selectedCourt && courts.includes(selectedCourt)) {
+                courtSelect.value = selectedCourt;
+            }
+        };
+
+        const applySlotSelection = (button) => {
+            slotButtons.forEach((slotButton) => slotButton.classList.remove('is-selected-slot'));
+            button.classList.add('is-selected-slot');
+
+            const courts = (button.dataset.courts || '').split('|').filter(Boolean);
+
+            if (dateInput) {
+                dateInput.value = button.dataset.date;
+            }
+            if (startInput) {
+                startInput.value = button.dataset.start;
+            }
+            if (endInput) {
+                endInput.value = button.dataset.end;
+            }
+
+            setCourtOptions(courts, courts[0] || '');
+
+            if (selectedLabel) {
+                selectedLabel.textContent = `${button.dataset.date} | ${button.dataset.start} - ${button.dataset.end}`;
+            }
+            if (selectedMeta) {
+                selectedMeta.textContent = courts.length
+                    ? `Available courts: ${courts.join(', ')}`
+                    : 'No courts are available in this slot.';
+            }
+        };
+
+        slotButtons.forEach((button) => {
+            button.addEventListener('click', () => applySlotSelection(button));
+        });
+
+        const initialSelectedButton = slotButtons.find((button) => button.classList.contains('is-selected-slot'))
+            || slotButtons.find((button) => !button.disabled);
+
+        if (initialSelectedButton) {
+            applySlotSelection(initialSelectedButton);
+        }
+    }());
+</script>
+{% endif %}
 {% endblock %}

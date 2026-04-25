@@ -52,6 +52,7 @@ urlpatterns = [
     path('booking/', views.booking_view, name='booking'),
     path('booking/<int:booking_id>/edit/', views.edit_booking, name='edit_booking'),
     path('announcements/', views.announcements_view, name='announcements'),
+    path('announcements/<int:announcement_id>/read/', views.mark_announcement_read_view, name='mark_announcement_read'),
     path('announcements/<int:announcement_id>/edit/', views.edit_announcement_view, name='edit_announcement'),
     path('announcements/<int:announcement_id>/archive/', views.archive_announcement_view, name='archive_announcement'),
 
