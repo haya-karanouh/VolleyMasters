@@ -253,7 +253,6 @@ class MatchStatistics(models.Model):
     def __str__(self):
         return f"{self.player.name} - {self.game} ({self.points_scored} pts)"
 
-
 class Drill(models.Model):
     """A volleyball drill, either AI-generated or coach-created."""
     title = models.CharField(max_length=120)
@@ -265,3 +264,32 @@ class Drill(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class SmartTrainPlan(models.Model):
+    player = models.OneToOneField(
+        VoleyPlayer,
+        on_delete=models.CASCADE,
+        related_name='smarttrain_plan',
+    )
+    updated_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='smarttrain_plans',
+    )
+    team_name = models.CharField(max_length=50, blank=True)
+    analysis_date = models.DateField(null=True, blank=True)
+    attendance_summary = models.TextField(blank=True)
+    performance_summary = models.TextField(blank=True)
+    generated_plan = models.TextField(blank=True)
+    saved_plan = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['player__team_name', 'player__name']
+
+    def __str__(self):
+        return f"SmartTrain Plan - {self.player.name}"
