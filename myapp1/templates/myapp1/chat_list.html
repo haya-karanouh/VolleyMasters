@@ -1,0 +1,142 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}VolleyMasters - Chat{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' with menu_button_text='Menu' %}
+
+    <main class="inner-page-content">
+        <h1 class="players-page-title">Chat</h1>
+        <p class="players-page-subtitle">Pick a team chat or direct message on the left, then type in the conversation on the right.</p>
+
+        <div class="chat-shell">
+            <aside class="content-card chat-sidebar">
+                <h2 class="section-title">Chats</h2>
+
+                <div class="chat-sidebar-section">
+                    <h3 class="chat-sidebar-heading">Group Chats</h3>
+                    {% if team_thread_cards %}
+                        {% for card in team_thread_cards %}
+                        <a href="{% url 'chat_list' %}?thread={{ card.thread.id }}" class="chat-thread-card {% if selected_thread and selected_thread.id == card.thread.id %}chat-thread-card-active{% endif %}">
+                            <div class="chat-thread-card-header">
+                                <div>
+                                    <h3>{{ card.thread.team_name }}</h3>
+                                    <div class="chat-thread-badges">
+                                        <span class="small-pill active-pill">Team Chat</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <p class="chat-thread-preview">
+                                {% if card.preview.sender_name %}<strong>{{ card.preview.sender_name }}:</strong> {% endif %}{{ card.preview.body|truncatechars:70 }}
+                            </p>
+                        </a>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-state-card chat-empty-state">
+                            <p>No team chats available.</p>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="chat-sidebar-section">
+                    <h3 class="chat-sidebar-heading">Direct Chats</h3>
+                    {% if direct_thread_cards %}
+                        {% for card in direct_thread_cards %}
+                        <a href="{% url 'chat_list' %}?thread={{ card.thread.id }}" class="chat-thread-card {% if selected_thread and selected_thread.id == card.thread.id %}chat-thread-card-active{% endif %}">
+                            <div class="chat-thread-card-header">
+                                <div>
+                                    <h3>
+                                        {% for participant in card.other_participants %}
+                                            {{ participant.get_full_name|default:participant.username }}{% if not forloop.last %}, {% endif %}
+                                        {% endfor %}
+                                    </h3>
+                                    <div class="chat-thread-badges">
+                                        <span class="small-pill read-status-pill">Direct</span>
+                                        {% if card.thread.related_announcement %}
+                                        <span class="small-pill">Announcement</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            <p class="chat-thread-preview">
+                                {% if card.preview.sender_name %}<strong>{{ card.preview.sender_name }}:</strong> {% endif %}{{ card.preview.body|truncatechars:70 }}
+                            </p>
+                        </a>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-state-card chat-empty-state">
+                            <p>No direct chats available.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </aside>
+
+            <section class="content-card chat-conversation-panel">
+                {% if selected_thread %}
+                    <div class="chat-thread-header-row">
+                        <div>
+                            <h2 class="section-title chat-thread-title">{{ selected_thread.title }}</h2>
+                            <p class="players-page-subtitle chat-thread-subtitle">
+                                {% if selected_thread.thread_type == 'team' %}
+                                Team conversation for {{ selected_thread.team_name }}
+                                {% else %}
+                                Direct conversation
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+
+                    {% if selected_thread.related_announcement %}
+                    <div class="chat-thread-context">
+                        <p><strong>Announcement:</strong> {{ selected_thread.related_announcement.title }}</p>
+                        <p class="announcement-meta">{{ selected_thread.related_announcement.message|truncatechars:180 }}</p>
+                    </div>
+                    {% endif %}
+
+                    <div class="chat-message-list">
+                        {% for message in selected_thread_messages %}
+                        <article class="chat-bubble {% if message.sender == request.user %}chat-bubble-own{% endif %}">
+                            <div class="chat-bubble-meta">
+                                <strong>{{ message.sender.get_full_name|default:message.sender.username }}</strong>
+                                <span>{{ message.created_at|date:"M j, g:i A" }}</span>
+                            </div>
+                            <p>{{ message.body|linebreaksbr }}</p>
+                        </article>
+                        {% empty %}
+                        <div class="empty-state-card chat-empty-state">
+                            <p>No messages yet. Start the conversation below.</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="chat-form-card">
+                        <form method="post" class="auth-form">
+                            {% csrf_token %}
+                            {% if form.non_field_errors %}
+                            <div class="form-errors">{{ form.non_field_errors }}</div>
+                            {% endif %}
+                            <div class="form-group">
+                                <label for="{{ form.body.id_for_label }}">Message</label>
+                                {{ form.body }}
+                                {{ form.body.errors }}
+                            </div>
+                            <button type="submit" class="vm-btn-outline auth-btn">Send</button>
+                        </form>
+                    </div>
+                {% else %}
+                    <div class="empty-state-card chat-conversation-empty">
+                        <p>No chats are available yet for your account.</p>
+                    </div>
+                {% endif %}
+            </section>
+        </div>
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='chat' close_button_text='Close' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}

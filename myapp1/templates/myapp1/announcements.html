@@ -126,6 +126,9 @@
 
                     <div class="announcement-actions">
                         {% if request.user.is_authenticated %}
+                            {% if announcement.can_reply_in_chat %}
+                            <a href="{% url 'announcement_reply_chat' announcement.id %}" class="small-outline-btn">Reply</a>
+                            {% endif %}
                             {% if not announcement.is_read_by_user %}
                             <form method="post" action="{% url 'mark_announcement_read' announcement.id %}">
                                 {% csrf_token %}

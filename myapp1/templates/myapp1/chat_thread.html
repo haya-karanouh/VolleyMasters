@@ -1,0 +1,79 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}VolleyMasters - {{ thread.title }}{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' with menu_button_text='Menu' %}
+
+    <main class="inner-page-content">
+        <div class="chat-thread-header-row">
+            <div>
+                <h1 class="players-page-title">{{ thread.title }}</h1>
+                <p class="players-page-subtitle">
+                    {% if thread.thread_type == 'team' %}
+                    Team conversation for {{ thread.team_name }}
+                    {% else %}
+                    Direct conversation
+                    {% endif %}
+                </p>
+            </div>
+            <a href="{% url 'chat_list' %}" class="vm-btn-outline">Back to Chats</a>
+        </div>
+
+        {% if thread.related_announcement %}
+        <section class="content-card chat-thread-context">
+            <h2 class="section-title">Announcement Context</h2>
+            <p><strong>{{ thread.related_announcement.title }}</strong></p>
+            <p class="announcement-meta">
+                {{ thread.related_announcement.author.get_full_name|default:thread.related_announcement.author.username }}
+                | {{ thread.related_announcement.created_at|date:"F j, Y" }}
+            </p>
+            <p>{{ thread.related_announcement.message }}</p>
+        </section>
+        {% endif %}
+
+        <section class="content-card">
+            <h2 class="section-title">Messages</h2>
+
+            <div class="chat-message-list">
+                {% for message in messages_list %}
+                <article class="chat-bubble {% if message.sender == request.user %}chat-bubble-own{% endif %}">
+                    <div class="chat-bubble-meta">
+                        <strong>{{ message.sender.get_full_name|default:message.sender.username }}</strong>
+                        <span>{{ message.created_at|date:"M j, g:i A" }}</span>
+                    </div>
+                    <p>{{ message.body|linebreaksbr }}</p>
+                </article>
+                {% empty %}
+                <div class="empty-state-card">
+                    <p>No messages yet. Start the conversation below.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="content-card chat-form-card">
+            <h2 class="section-title">Send Message</h2>
+            <form method="post" class="auth-form">
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                <div class="form-errors">{{ form.non_field_errors }}</div>
+                {% endif %}
+                <div class="form-group">
+                    <label for="{{ form.body.id_for_label }}">Message</label>
+                    {{ form.body }}
+                    {{ form.body.errors }}
+                </div>
+                <button type="submit" class="vm-btn-outline auth-btn">Send</button>
+            </form>
+        </section>
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='chat' close_button_text='Close' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}

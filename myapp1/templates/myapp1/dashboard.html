@@ -14,36 +14,6 @@
         <p class="players-page-subtitle">Real-time performance analytics for coaches and players</p>
         {% endif %}
 
-        <section class="content-card profile-summary-card">
-    <div class="profile-summary-wrap">
-        {% if profile.profile_picture %}
-        <img src="{{ profile.profile_picture.url }}" alt="Profile Picture" class="profile-summary-avatar">
-        {% else %}
-        <div class="profile-summary-avatar profile-summary-fallback">
-            {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
-        </div>
-        {% endif %}
-
-        <div class="profile-summary-text">
-            <h2 class="section-title" style="margin-bottom: 6px;">
-                {{ request.user.get_full_name|default:request.user.username }}
-            </h2>
-            <p class="players-page-subtitle" style="margin-bottom: 8px;">
-                {{ profile.role }}
-                {% if profile.linked_player %}
-                • {{ profile.linked_player.position }}
-                {% endif %}
-            </p>
-
-            {% if profile.bio %}
-            <p>{{ profile.bio }}</p>
-            {% else %}
-            <p style="opacity: 0.8;">No bio added yet.</p>
-            {% endif %}
-        </div>
-    </div>
-</section>
-
         {% if can_view_dashboard_filters %}
         <form method="get" class="dashboard-filters">
             <select name="team" class="role-select" onchange="this.form.submit()">
@@ -62,6 +32,19 @@
             </select>
         </form>
         {% endif %}
+
+        <section class="section-block">
+            <div class="section-title-row">
+                <div>
+                    <h2 class="section-title">Current Player Statistics</h2>
+                    {% if dashboard_stats.player_name %}
+                    <p class="players-page-subtitle" style="margin: 6px 0 0 0;">{{ dashboard_stats.player_name }}{% if dashboard_stats.player_position %} • {{ dashboard_stats.player_position }}{% endif %}</p>
+                    {% endif %}
+                </div>
+                {% if can_manage_selected_player_stats %}
+                <a href="{% url 'update_player_statistics' selected_player.id %}" class="small-outline-btn">Update Stats</a>
+                {% endif %}
+            </div>
 
         <div class="stats-grid">
             <div class="stat-box">
@@ -85,6 +68,7 @@
                 <p>Current player stats</p>
             </div>
         </div>
+        </section>
 
         {% if performance_gaps %}
         <section class="section-block">

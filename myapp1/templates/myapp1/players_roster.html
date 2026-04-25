@@ -14,7 +14,11 @@
             {% for player in players %}
             <div class="player-card">
                 <div class="player-card-top">
-                    <div class="player-icon">👤</div>
+                    {% if player.linked_profile and player.linked_profile.profile_picture %}
+                    <img src="{{ player.linked_profile.profile_picture.url }}" alt="{{ player.name }}" class="player-avatar">
+                    {% else %}
+                    <div class="player-avatar player-avatar-fallback">{{ player.avatar_initials }}</div>
+                    {% endif %}
                     <span class="{% if player.status == 'Active' %}status-active{% else %}status-injured{% endif %}">
                         {{ player.status }}
                     </span>
@@ -44,15 +48,6 @@
                 </div>
 
                 <div class="player-card-actions">
-                    {% if player.can_view_stats %}
-                    <a href="{% url 'player_stats' player.id %}" class="player-card-btn">
-                        {% if is_parent_roster and linked_player and linked_player.id == player.id %}
-                        View Child Stats
-                        {% else %}
-                        View Stats
-                        {% endif %}
-                    </a>
-                    {% endif %}
                     {% if can_manage_players %}
                     <a href="{% url 'update_player' player.id %}" class="player-card-btn">Edit</a>
                     <a href="{% url 'delete_player' player.id %}" class="player-card-btn delete-card-btn">Delete</a>

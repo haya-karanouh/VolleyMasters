@@ -34,12 +34,22 @@ class VoleyPlayer(models.Model):
     total_digs = models.PositiveIntegerField(default=0)
     service_aces = models.PositiveIntegerField(default=0)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['team_name', 'jersey_number'],
+                condition=models.Q(jersey_number__isnull=False) & ~models.Q(jersey_number=''),
+                name='unique_jersey_number_per_team',
+            ),
+        ]
+
     def __str__(self):
         return self.name
 
 
 class UserProfile(models.Model):
     ROLE_CHOICES = [
+        ('Pending', 'Pending'),
         ('Player', 'Player'),
         ('Parent', 'Parent'),
         ('Coach', 'Coach'),
@@ -49,7 +59,7 @@ class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     phone_number = models.CharField(max_length=20, blank=True)
     bio = models.TextField(blank=True)
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='Player')
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='Pending')
     team_name = models.CharField(
         max_length=50,
         choices=VoleyPlayer.TEAM_CHOICES,
@@ -203,6 +213,70 @@ class AnnouncementRead(models.Model):
 
     def __str__(self):
         return f"{self.user.username} read {self.announcement.title}"
+
+
+class Notification(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='notifications',
+    )
+    title = models.CharField(max_length=140)
+    message = models.TextField()
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    related_announcement = models.ForeignKey(
+        Announcement,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='notifications',
+    )
+
+    class Meta:
+        ordering = ['is_read', '-created_at']
+
+    def __str__(self):
+        return f'{self.user.username} - {self.title}'
+
+
+class ChatThread(models.Model):
+    THREAD_TYPE_CHOICES = [
+        ('team', 'Team'),
+        ('direct', 'Direct'),
+    ]
+
+    title = models.CharField(max_length=120)
+    thread_type = models.CharField(max_length=20, choices=THREAD_TYPE_CHOICES)
+    team_name = models.CharField(max_length=50, blank=True)
+    participants = models.ManyToManyField(User, related_name='chat_threads', blank=True)
+    related_announcement = models.ForeignKey(
+        Announcement,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='chat_threads',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.title
+
+
+class ChatMessage(models.Model):
+    thread = models.ForeignKey(ChatThread, on_delete=models.CASCADE, related_name='messages')
+    sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sent_chat_messages')
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f'{self.sender.username}: {self.body[:40]}'
 
 
 class AttendanceSession(models.Model):

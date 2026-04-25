@@ -1,0 +1,28 @@
+{% extends 'myapp1/base.html' %}
+{% load static %}
+
+{% block title %}VolleyMasters - Pending Approval{% endblock %}
+
+{% block body %}
+<div class="auth-page">
+    <div class="auth-box form-box-wide">
+        <div class="auth-logo-panel">
+            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="auth-logo">
+        </div>
+
+        <div class="auth-form-panel">
+            <h1 class="auth-title left-title">Pending Approval</h1>
+            <p class="auth-subtitle left-subtitle">Your account has been created and is waiting for admin approval.</p>
+
+            <div class="content-card" style="margin-top: 0;">
+                <p>Once an admin assigns your role, you will be able to access the platform.</p>
+                <p style="margin-top: 16px; opacity: 0.82;">You can log out and come back later to check whether your account has been approved.</p>
+            </div>
+
+            <div class="player-form-actions">
+                <a href="{% url 'logout' %}" class="vm-btn-outline auth-btn cancel-btn">Log Out</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

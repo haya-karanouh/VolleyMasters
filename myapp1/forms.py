@@ -5,6 +5,7 @@ from django.contrib.auth.models import User
 from .models import (
     Announcement,
     AttendanceSession,
+    ChatMessage,
     Court,
     Game,
     MatchStatistics,
@@ -432,14 +433,6 @@ class VoleyPlayerForm(forms.ModelForm):
             'status',
             'salary',
             'contactPerson',
-            'total_aces',
-            'total_blocks',
-            'serve_percentage',
-            'win_rate',
-            'total_kills',
-            'total_receptions',
-            'total_digs',
-            'service_aces',
         ]
         widgets = {
             'name': forms.TextInput(attrs={'class': 'vm-input'}),
@@ -453,20 +446,59 @@ class VoleyPlayerForm(forms.ModelForm):
             'status': forms.Select(attrs={'class': 'vm-input'}),
             'salary': forms.NumberInput(attrs={'class': 'vm-input'}),
             'contactPerson': forms.TextInput(attrs={'class': 'vm-input'}),
-            'total_aces': forms.NumberInput(attrs={'class': 'vm-input'}),
-            'total_blocks': forms.NumberInput(attrs={'class': 'vm-input'}),
-            'serve_percentage': forms.NumberInput(attrs={'class': 'vm-input', 'step': '0.01'}),
-            'win_rate': forms.NumberInput(attrs={'class': 'vm-input', 'step': '0.01'}),
-            'total_kills': forms.NumberInput(attrs={'class': 'vm-input'}),
-            'total_receptions': forms.NumberInput(attrs={'class': 'vm-input'}),
-            'total_digs': forms.NumberInput(attrs={'class': 'vm-input'}),
-            'service_aces': forms.NumberInput(attrs={'class': 'vm-input'}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['team_name'].choices = get_team_choices()
         self.fields['dateJoined'].input_formats = ['%Y-%m-%d']
+
+    def clean(self):
+        cleaned_data = super().clean()
+        jersey_number = (cleaned_data.get('jersey_number') or '').strip()
+        team_name = cleaned_data.get('team_name')
+
+        if jersey_number and team_name:
+            duplicate_players = VoleyPlayer.objects.filter(
+                team_name=team_name,
+                jersey_number=jersey_number,
+            )
+
+            if self.instance and self.instance.pk:
+                duplicate_players = duplicate_players.exclude(pk=self.instance.pk)
+
+            if duplicate_players.exists():
+                self.add_error(
+                    'jersey_number',
+                    'This jersey number is already taken for that team.',
+                )
+
+        return cleaned_data
+
+
+class PlayerStatisticsForm(forms.ModelForm):
+    class Meta:
+        model = VoleyPlayer
+        fields = [
+            'total_aces',
+            'total_blocks',
+            'serve_percentage',
+            'win_rate',
+            'total_kills',
+            'total_receptions',
+            'total_digs',
+            'service_aces',
+        ]
+        widgets = {
+            'total_aces': forms.NumberInput(attrs={'class': 'vm-input', 'min': '0'}),
+            'total_blocks': forms.NumberInput(attrs={'class': 'vm-input', 'min': '0'}),
+            'serve_percentage': forms.NumberInput(attrs={'class': 'vm-input', 'step': '0.01', 'min': '0'}),
+            'win_rate': forms.NumberInput(attrs={'class': 'vm-input', 'step': '0.01', 'min': '0'}),
+            'total_kills': forms.NumberInput(attrs={'class': 'vm-input', 'min': '0'}),
+            'total_receptions': forms.NumberInput(attrs={'class': 'vm-input', 'min': '0'}),
+            'total_digs': forms.NumberInput(attrs={'class': 'vm-input', 'min': '0'}),
+            'service_aces': forms.NumberInput(attrs={'class': 'vm-input', 'min': '0'}),
+        }
 
 
 class MatchStatisticsForm(forms.ModelForm):
@@ -505,12 +537,18 @@ class MatchStatisticsForm(forms.ModelForm):
             }),
         }
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # Order players by name
-        self.fields['player'].queryset = VoleyPlayer.objects.all().order_by('name')
-        # Order games by date (most recent first)
-        self.fields['game'].queryset = Game.objects.all().order_by('-match_date', '-start_time')
+
+class ChatMessageForm(forms.ModelForm):
+    class Meta:
+        model = ChatMessage
+        fields = ['body']
+        widgets = {
+            'body': forms.Textarea(attrs={
+                'class': 'vm-input',
+                'rows': 3,
+                'placeholder': 'Write your message...',
+            }),
+        }
 
 class DrillForm(forms.ModelForm):
     class Meta:

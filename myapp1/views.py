@@ -3,7 +3,9 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User, Group
+from django.conf import settings
 from django.core.exceptions import PermissionDenied
+from django.core.mail import send_mail
 from django.db import models, transaction
 from django.http import HttpResponse
 from django.urls import reverse
@@ -14,6 +16,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from types import SimpleNamespace
 from django.utils import timezone
 from io import BytesIO
+from functools import wraps
 from PIL import Image, ImageDraw, ImageFont
 
 from .models import (
@@ -22,10 +25,13 @@ from .models import (
     AnnouncementRead,
     AttendanceRecord,
     AttendanceSession,
+    ChatMessage,
+    ChatThread,
     Court,
     Game,
     GameLineup,
     MatchStatistics,
+    Notification,
     Payment,
     PracticeBooking,
     SmartTrainPlan,
@@ -36,11 +42,13 @@ from .models import (
 from .forms import (
     AnnouncementForm,
     AttendanceSessionForm,
+    ChatMessageForm,
     CourtForm,
     EmailAuthenticationForm,
     GameForm,
     MatchStatisticsForm,
     PracticeBookingForm,
+    PlayerStatisticsForm,
     ProfileUpdateForm,
     SignUpForm,
     SmartTrainPlanForm,
@@ -90,6 +98,39 @@ def user_is_parent(user):
     profile = ensure_profile(user)
     return profile.role == 'Parent'
 
+
+def user_has_chat_access(user):
+    if not user.is_authenticated:
+        return False
+    if user_is_admin(user):
+        return False
+    profile = ensure_profile(user)
+    return profile.role in ['Coach', 'Player']
+
+
+def user_is_pending(user):
+    if not user.is_authenticated or user_is_admin(user):
+        return False
+    profile = ensure_profile(user)
+    return profile.role == 'Pending'
+
+
+def get_pending_approval_redirect(request):
+    if request.user.is_authenticated and user_is_pending(request.user):
+        return redirect('pending_approval')
+    return None
+
+
+def redirect_pending_users(view_func):
+    @wraps(view_func)
+    def wrapped(request, *args, **kwargs):
+        pending_redirect = get_pending_approval_redirect(request)
+        if pending_redirect:
+            return pending_redirect
+        return view_func(request, *args, **kwargs)
+
+    return wrapped
+
 def user_can_view_player_stats(user, player):
     if not user.is_authenticated:
         return False
@@ -97,6 +138,224 @@ def user_can_view_player_stats(user, player):
         return True
     profile = ensure_profile(user)
     return profile.linked_player_id == player.id
+
+
+def get_user_managed_team_names(user):
+    if user_is_admin(user):
+        return sorted(
+            VoleyPlayer.objects.exclude(team_name='').values_list('team_name', flat=True).distinct()
+        )
+
+    profile = ensure_profile(user)
+    team_names = set()
+    if profile.team_name:
+        team_names.add(profile.team_name)
+    team_names.update(
+        PracticeBooking.objects.filter(coach=user).exclude(team_name='').values_list('team_name', flat=True)
+    )
+    team_names.update(
+        Game.objects.filter(coach=user).exclude(team_name='').values_list('team_name', flat=True)
+    )
+    team_names.update(
+        AttendanceSession.objects.filter(coach=user).exclude(team_name='').values_list('team_name', flat=True)
+    )
+    return sorted(team_names)
+
+
+def get_user_chat_team_names(user):
+    if not user.is_authenticated:
+        return set()
+
+    profile = ensure_profile(user)
+    team_names = set()
+
+    if profile.role == 'Coach':
+        team_names.update(get_user_managed_team_names(user))
+    elif profile.linked_player and profile.linked_player.team_name:
+        team_names.add(profile.linked_player.team_name)
+    elif profile.team_name:
+        team_names.add(profile.team_name)
+
+    return {team_name for team_name in team_names if team_name}
+
+
+def ensure_team_chat_thread(team_name):
+    thread, _ = ChatThread.objects.get_or_create(
+        thread_type='team',
+        team_name=team_name,
+        defaults={
+            'title': f'{team_name} Team Chat',
+        },
+    )
+    return thread
+
+
+def users_can_direct_chat(user_one, user_two):
+    if not user_one.is_authenticated or not user_two.is_authenticated:
+        return False
+    if user_one.id == user_two.id:
+        return False
+    if not user_has_chat_access(user_one) or not user_has_chat_access(user_two):
+        return False
+
+    profile_one = ensure_profile(user_one)
+    profile_two = ensure_profile(user_two)
+    if profile_one.role == 'Pending' or profile_two.role == 'Pending':
+        return False
+
+    shared_team_names = get_user_chat_team_names(user_one) & get_user_chat_team_names(user_two)
+    if not shared_team_names:
+        return False
+
+    roles = {profile_one.role, profile_two.role}
+    if roles == {'Coach', 'Player'}:
+        return True
+    if roles == {'Player'}:
+        return True
+
+    return False
+
+
+def get_or_create_direct_chat_thread(user_one, user_two, related_announcement=None):
+    if not users_can_direct_chat(user_one, user_two):
+        raise PermissionDenied
+
+    thread = (
+        ChatThread.objects.filter(thread_type='direct')
+        .filter(participants=user_one)
+        .filter(participants=user_two)
+        .distinct()
+        .first()
+    )
+    if thread is None:
+        thread = ChatThread.objects.create(
+            title=f'{user_one.get_full_name() or user_one.username} & {user_two.get_full_name() or user_two.username}',
+            thread_type='direct',
+            related_announcement=related_announcement,
+        )
+        thread.participants.add(user_one, user_two)
+    elif related_announcement and thread.related_announcement_id is None:
+        thread.related_announcement = related_announcement
+        thread.save(update_fields=['related_announcement'])
+
+    return thread
+
+
+def get_accessible_chat_threads(user):
+    if not user_has_chat_access(user):
+        return ChatThread.objects.none()
+
+    profile = ensure_profile(user)
+    accessible_thread_ids = set()
+
+    team_names = set()
+    if profile.role == 'Coach':
+        team_names.update(get_user_managed_team_names(user))
+    elif profile.role == 'Player' and profile.linked_player:
+        team_names.add(profile.linked_player.team_name)
+
+    for team_name in team_names:
+        thread = ensure_team_chat_thread(team_name)
+        accessible_thread_ids.add(thread.id)
+        thread.participants.add(user)
+
+    for contact in get_available_direct_chat_users(user):
+        thread = get_or_create_direct_chat_thread(user, contact)
+        accessible_thread_ids.add(thread.id)
+
+    direct_threads = ChatThread.objects.filter(thread_type='direct', participants=user).distinct()
+    accessible_thread_ids.update(direct_threads.values_list('id', flat=True))
+
+    return ChatThread.objects.filter(id__in=accessible_thread_ids).prefetch_related('participants', 'messages__sender').distinct()
+
+
+def user_can_access_chat_thread(user, thread):
+    if not user.is_authenticated:
+        return False
+    if not user_has_chat_access(user):
+        return False
+    return get_accessible_chat_threads(user).filter(id=thread.id).exists()
+
+
+def get_available_direct_chat_users(user):
+    if not user_has_chat_access(user):
+        return []
+
+    profile = ensure_profile(user)
+    contacts = {}
+
+    if profile.role == 'Coach':
+        team_names = get_user_managed_team_names(user)
+        player_profiles = (
+            UserProfile.objects.select_related('user', 'linked_player')
+            .filter(role='Player', linked_player__team_name__in=team_names)
+            .exclude(user=user)
+        )
+        for player_profile in player_profiles:
+            contacts[player_profile.user_id] = player_profile.user
+    elif profile.role == 'Player' and profile.linked_player:
+        team_name = profile.linked_player.team_name
+        teammate_profiles = (
+            UserProfile.objects.select_related('user', 'linked_player')
+            .filter(role='Player', linked_player__team_name=team_name)
+            .exclude(user=user)
+        )
+        for teammate_profile in teammate_profiles:
+            contacts[teammate_profile.user_id] = teammate_profile.user
+
+        coach_profiles = UserProfile.objects.select_related('user').filter(role='Coach')
+        for coach_profile in coach_profiles:
+            if team_name in get_user_managed_team_names(coach_profile.user):
+                contacts[coach_profile.user_id] = coach_profile.user
+
+    return sorted(
+        contacts.values(),
+        key=lambda contact: (contact.get_full_name() or contact.username).lower(),
+    )
+
+
+def get_chat_thread_preview(thread):
+    last_message = thread.messages.order_by('-created_at').select_related('sender').first()
+    if last_message:
+        return {
+            'sender_name': last_message.sender.get_full_name() or last_message.sender.username,
+            'body': last_message.body,
+            'created_at': last_message.created_at,
+        }
+
+    if thread.thread_type == 'team':
+        return {
+            'sender_name': '',
+            'body': 'Start the team conversation here.',
+            'created_at': thread.created_at,
+        }
+
+    return {
+        'sender_name': '',
+        'body': 'Start a direct conversation here.',
+        'created_at': thread.created_at,
+    }
+
+
+def build_chat_thread_cards(user):
+    threads = list(get_accessible_chat_threads(user))
+    cards = []
+
+    for thread in threads:
+        preview = get_chat_thread_preview(thread)
+        other_participants = [
+            participant
+            for participant in thread.participants.all()
+            if participant.id != user.id
+        ]
+        cards.append({
+            'thread': thread,
+            'preview': preview,
+            'other_participants': other_participants,
+        })
+
+    cards.sort(key=lambda card: card['preview']['created_at'], reverse=True)
+    return cards
 
 
 def user_can_manage_attendance_session(user, session):
@@ -1172,6 +1431,7 @@ def render_statistics_pdf(team_statistics, players_queryset):
 
 
 @login_required
+@redirect_pending_users
 def export_statistics_view(request):
     profile = ensure_profile(request.user)
     can_view_dashboard_filters = profile.role in ['Coach', 'Admin'] or request.user.is_staff or request.user.is_superuser
@@ -1284,6 +1544,50 @@ def log_admin_activity(admin_user, action, target_type='', target_label='', deta
     )
 
 
+def create_announcement_notifications(announcement):
+    recipient_profiles = (
+        UserProfile.objects.select_related('user', 'linked_player')
+        .filter(
+            models.Q(team_name=announcement.team_name)
+            | models.Q(linked_player__team_name=announcement.team_name)
+        )
+        .exclude(user=announcement.author)
+        .exclude(role='Pending')
+        .distinct()
+    )
+
+    notifications = []
+    email_recipients = []
+    for profile in recipient_profiles:
+        if not profile.user.is_active:
+            continue
+        notifications.append(Notification(
+            user=profile.user,
+            title=announcement.title,
+            message=announcement.message,
+            related_announcement=announcement,
+        ))
+        if profile.user.email:
+            email_recipients.append(profile.user.email)
+
+    if notifications:
+        Notification.objects.bulk_create(notifications)
+
+    if getattr(settings, 'EMAIL_BACKEND', '') and email_recipients:
+        for recipient_email in email_recipients:
+            send_mail(
+                subject=f'VolleyMasters Announcement: {announcement.title}',
+                message=(
+                    f'Team: {announcement.team_name}\n\n'
+                    f'{announcement.message}\n\n'
+                    'Open VolleyMasters to view the full announcement.'
+                ),
+                from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
+                recipient_list=[recipient_email],
+                fail_silently=True,
+            )
+
+
 def get_safe_redirect(request, fallback_name='dashboard'):
     redirect_to = request.POST.get('next') or request.GET.get('next')
     if redirect_to and url_has_allowed_host_and_scheme(
@@ -1300,6 +1604,7 @@ def player_list(request):
 
 
 @login_required
+@redirect_pending_users
 def add_player(request):
     if not user_is_coach(request.user):
         return redirect('dashboard')
@@ -1316,6 +1621,7 @@ def add_player(request):
 
 
 @login_required
+@redirect_pending_users
 def update_player(request, player_id):
     if not user_is_coach(request.user):
         return redirect('dashboard')
@@ -1332,6 +1638,29 @@ def update_player(request, player_id):
 
 
 @login_required
+@redirect_pending_users
+def update_player_statistics(request, player_id):
+    if not user_is_coach(request.user):
+        raise PermissionDenied
+
+    player = get_object_or_404(VoleyPlayer, id=player_id)
+    if request.method == 'POST':
+        form = PlayerStatisticsForm(request.POST, instance=player)
+        if form.is_valid():
+            form.save()
+            return redirect(f"{reverse('dashboard')}?team={player.team_name}&player={player.id}")
+    else:
+        form = PlayerStatisticsForm(instance=player)
+
+    return render(request, 'myapp1/player_stats_form.html', {
+        'form': form,
+        'player': player,
+        'title': 'Update Stats',
+    })
+
+
+@login_required
+@redirect_pending_users
 def player_stats_view(request, player_id):
     player = get_object_or_404(VoleyPlayer, id=player_id)
 
@@ -1368,12 +1697,14 @@ def player_stats_view(request, player_id):
         'player': player,
         'performance_cards': performance_cards,
         'can_manage_player': user_is_coach(request.user),
+        'can_manage_player_stats': user_is_coach(request.user),
         'performance_gaps': performance_gaps,
         'ai_insights': ai_insights,
     })
 
 
 @login_required
+@redirect_pending_users
 def delete_player(request, player_id):
     if not user_is_coach(request.user):
         return redirect('dashboard')
@@ -1388,11 +1719,17 @@ def delete_player(request, player_id):
 def home_view(request):
     if request.user.is_authenticated:
         ensure_profile(request.user)
+        pending_redirect = get_pending_approval_redirect(request)
+        if pending_redirect:
+            return pending_redirect
     return render(request, 'myapp1/home.html')
 
 
 def login_view(request):
     if request.user.is_authenticated:
+        pending_redirect = get_pending_approval_redirect(request)
+        if pending_redirect:
+            return pending_redirect
         return redirect('home')
 
     if request.method == 'POST':
@@ -1400,7 +1737,10 @@ def login_view(request):
         if form.is_valid():
             login(request, form.get_user())
             ensure_profile(request.user)
-            return redirect(get_safe_redirect(request, fallback_name='home'))
+            pending_redirect = get_pending_approval_redirect(request)
+            if pending_redirect:
+                return pending_redirect
+            return redirect(get_safe_redirect(request, fallback_name='dashboard'))
     else:
         form = EmailAuthenticationForm()
 
@@ -1418,13 +1758,24 @@ def signup_view(request):
         form = SignUpForm(request.POST)
         if form.is_valid():
             user = form.save()
-            UserProfile.objects.get_or_create(user=user, defaults={'role': 'Player'})
+            UserProfile.objects.get_or_create(user=user, defaults={'role': 'Pending'})
             login(request, user)
-            return redirect('home')
+            return redirect('pending_approval')
     else:
         form = SignUpForm()
 
     return render(request, 'myapp1/signup.html', {'form': form})
+
+
+@login_required
+def pending_approval_view(request):
+    profile = ensure_profile(request.user)
+    if user_is_admin(request.user) or profile.role != 'Pending':
+        return redirect('home')
+
+    return render(request, 'myapp1/pending_approval.html', {
+        'profile': profile,
+    })
 
 
 def logout_view(request):
@@ -1433,6 +1784,7 @@ def logout_view(request):
 
 
 @login_required
+@redirect_pending_users
 def edit_profile_view(request):
     profile = ensure_profile(request.user)
 
@@ -1456,6 +1808,7 @@ def edit_profile_view(request):
 
 
 @login_required
+@redirect_pending_users
 def players_roster_view(request):
     profile = ensure_profile(request.user)
     is_parent = profile.role == 'Parent'
@@ -1479,8 +1832,19 @@ def players_roster_view(request):
             page_title = f'{profile.linked_player.team_name} Roster'
             page_subtitle = f"See {profile.linked_player.name}'s teammates and roles."
 
+    linked_profiles = UserProfile.objects.select_related('user').filter(
+        linked_player__isnull=False,
+    )
+    profile_map = {linked_profile.linked_player_id: linked_profile for linked_profile in linked_profiles}
+
     for player in players:
         player.can_view_stats = can_view_all_player_stats or profile.linked_player_id == player.id
+        player.linked_profile = profile_map.get(player.id)
+        player.avatar_initials = ''.join(
+            part[0].upper()
+            for part in player.name.split()
+            if part
+        )[:2] or 'P'
 
     return render(request, 'myapp1/players_roster.html', {
         'players': players,
@@ -1493,6 +1857,7 @@ def players_roster_view(request):
 
 
 @login_required
+@redirect_pending_users
 def admin_panel_view(request):
     if not user_is_admin(request.user):
         raise PermissionDenied
@@ -1540,6 +1905,7 @@ def admin_panel_view(request):
 
 
 @login_required
+@redirect_pending_users
 def update_user_role_view(request, user_id):
     if not user_is_admin(request.user):
         raise PermissionDenied
@@ -1602,11 +1968,13 @@ def update_user_role_view(request, user_id):
 
 
 @login_required
+@redirect_pending_users
 def assign_user_role(request, user_id):
     return update_user_role_view(request, user_id)
 
 
 @login_required
+@redirect_pending_users
 def deactivate_user_view(request, user_id):
     if not user_is_admin(request.user):
         raise PermissionDenied
@@ -1629,6 +1997,7 @@ def deactivate_user_view(request, user_id):
 
 
 @login_required
+@redirect_pending_users
 def update_court_availability_view(request, court_id):
     if not user_is_admin(request.user):
         raise PermissionDenied
@@ -1653,6 +2022,7 @@ def update_court_availability_view(request, court_id):
 
 
 @login_required
+@redirect_pending_users
 def attendance_view(request):
     if not user_is_coach(request.user):
         raise PermissionDenied
@@ -1793,6 +2163,7 @@ def attendance_view(request):
     })
 
 @login_required
+@redirect_pending_users
 def booking_view(request):
     profile = ensure_profile(request.user)
     can_create_booking = user_is_coach(request.user)
@@ -1854,6 +2225,7 @@ def booking_view(request):
     })
 
 @login_required
+@redirect_pending_users
 def edit_booking(request, booking_id):
     booking = get_object_or_404(PracticeBooking, id=booking_id)
 
@@ -1876,6 +2248,7 @@ def edit_booking(request, booking_id):
 
 
 @login_required
+@redirect_pending_users
 def payments_view(request):
     is_admin_view = user_is_admin(request.user)
     is_parent_view = user_is_parent(request.user)
@@ -1972,6 +2345,37 @@ def payments_view(request):
 
 
 @login_required
+@redirect_pending_users
+def notifications_view(request):
+    notifications = list(
+        Notification.objects.filter(user=request.user).select_related('related_announcement')
+    )
+    unread_notifications = [notification for notification in notifications if not notification.is_read]
+    read_notifications = [notification for notification in notifications if notification.is_read]
+
+    return render(request, 'myapp1/notifications.html', {
+        'unread_notifications': unread_notifications,
+        'read_notifications': read_notifications,
+    })
+
+
+@login_required
+@redirect_pending_users
+def mark_notification_read_view(request, notification_id):
+    notification = get_object_or_404(
+        Notification,
+        id=notification_id,
+        user=request.user,
+    )
+    if request.method == 'POST' and not notification.is_read:
+        notification.is_read = True
+        notification.save(update_fields=['is_read'])
+
+    return redirect('notifications')
+
+
+@login_required
+@redirect_pending_users
 def archive_team_view(request, team_id):
     if not user_is_admin(request.user):
         raise PermissionDenied
@@ -1993,6 +2397,10 @@ def archive_team_view(request, team_id):
     return redirect('admin_panel')
 
 def announcements_view(request):
+    pending_redirect = get_pending_approval_redirect(request)
+    if pending_redirect:
+        return pending_redirect
+
     can_create_announcement = request.user.is_authenticated and user_is_coach(request.user)
 
     # Get category filter from query params
@@ -2009,12 +2417,13 @@ def announcements_view(request):
             announcement = form.save(commit=False)
             announcement.author = request.user
             announcement.save()
+            create_announcement_notifications(announcement)
             messages.success(request, 'Announcement shared successfully.')
             return redirect('announcements')
     else:
         form = AnnouncementForm()
 
-    announcements = list(Announcement.objects.filter(is_archived=False).select_related('author'))
+    announcements = Announcement.objects.filter(is_archived=False).select_related('author')
     read_announcement_ids = set()
 
     if request.user.is_authenticated and announcements:
@@ -2029,9 +2438,16 @@ def announcements_view(request):
     if selected_category:
         announcements = announcements.filter(category=selected_category)
 
+    announcements = list(announcements)
+
     for announcement in announcements:
         ensure_profile(announcement.author)
         announcement.is_read_by_user = announcement.id in read_announcement_ids
+        announcement.can_reply_in_chat = (
+            request.user.is_authenticated
+            and announcement.author_id != request.user.id
+            and users_can_direct_chat(request.user, announcement.author)
+        )
 
     # Get all categories for the filter dropdown
     category_choices = Announcement.CATEGORY_CHOICES
@@ -2046,6 +2462,7 @@ def announcements_view(request):
 
 
 @login_required
+@redirect_pending_users
 def mark_announcement_read_view(request, announcement_id):
     announcement = get_object_or_404(
         Announcement,
@@ -2063,6 +2480,7 @@ def mark_announcement_read_view(request, announcement_id):
 
 
 @login_required
+@redirect_pending_users
 def edit_announcement_view(request, announcement_id):
     announcement = get_object_or_404(
         Announcement,
@@ -2086,6 +2504,7 @@ def edit_announcement_view(request, announcement_id):
 
 
 @login_required
+@redirect_pending_users
 def archive_announcement_view(request, announcement_id):
     announcement = get_object_or_404(
         Announcement,
@@ -2101,7 +2520,89 @@ def archive_announcement_view(request, announcement_id):
 
     return redirect('announcements')
 
+
 @login_required
+@redirect_pending_users
+def chat_list_view(request):
+    if not user_has_chat_access(request.user):
+        raise PermissionDenied
+
+    thread_cards = build_chat_thread_cards(request.user)
+    selected_thread = None
+    selected_thread_id = request.GET.get('thread')
+
+    if selected_thread_id:
+        selected_thread = next(
+            (card['thread'] for card in thread_cards if str(card['thread'].id) == str(selected_thread_id)),
+            None,
+        )
+    elif thread_cards:
+        selected_thread = thread_cards[0]['thread']
+
+    if request.method == 'POST':
+        if selected_thread is None:
+            raise PermissionDenied
+        form = ChatMessageForm(request.POST)
+        if form.is_valid():
+            message = form.save(commit=False)
+            message.thread = selected_thread
+            message.sender = request.user
+            message.save()
+            return redirect(f"{reverse('chat_list')}?thread={selected_thread.id}")
+    else:
+        form = ChatMessageForm()
+
+    selected_thread_messages = selected_thread.messages.all() if selected_thread else []
+    team_thread_cards = [card for card in thread_cards if card['thread'].thread_type == 'team']
+    direct_thread_cards = [card for card in thread_cards if card['thread'].thread_type == 'direct']
+
+    return render(request, 'myapp1/chat_list.html', {
+        'team_thread_cards': team_thread_cards,
+        'direct_thread_cards': direct_thread_cards,
+        'selected_thread': selected_thread,
+        'selected_thread_messages': selected_thread_messages,
+        'form': form,
+    })
+
+
+@login_required
+@redirect_pending_users
+def chat_thread_view(request, thread_id):
+    if not user_has_chat_access(request.user):
+        raise PermissionDenied
+
+    thread = get_object_or_404(ChatThread, id=thread_id)
+    if not user_can_access_chat_thread(request.user, thread):
+        raise PermissionDenied
+    return redirect(f"{reverse('chat_list')}?thread={thread.id}")
+
+
+@login_required
+@redirect_pending_users
+def announcement_reply_chat_view(request, announcement_id):
+    if not user_has_chat_access(request.user):
+        raise PermissionDenied
+
+    announcement = get_object_or_404(
+        Announcement.objects.select_related('author'),
+        id=announcement_id,
+        is_archived=False,
+    )
+
+    if announcement.author_id == request.user.id:
+        return redirect('announcements')
+
+    thread = get_or_create_direct_chat_thread(
+        request.user,
+        announcement.author,
+        related_announcement=announcement,
+    )
+    thread.participants.add(request.user, announcement.author)
+    return redirect(f"{reverse('chat_list')}?thread={thread.id}")
+
+
+@login_required
+@redirect_pending_users
 def dashboard_view(request):
     profile = ensure_profile(request.user)
     upcoming_games = Game.objects.select_related('coach').prefetch_related('lineup_entries__player').filter(
@@ -2243,12 +2744,15 @@ def dashboard_view(request):
         'team_choices': team_choices,
         'selected_team': selected_team,
         'player_choices': players_queryset,
+        'selected_player': selected_player,
         'selected_player_id': str(selected_player_id) if selected_player_id else '',
         'dashboard_stats': dashboard_stats,
+        'can_manage_selected_player_stats': request.user.is_authenticated and user_is_coach(request.user) and selected_player is not None,
         'team_statistics': team_statistics,
         'performance_gaps': performance_gaps,
     })
 @login_required
+@redirect_pending_users
 def cancel_game_view(request, game_id):
     if not user_is_coach(request.user):
         raise PermissionDenied
@@ -2264,6 +2768,7 @@ def cancel_game_view(request, game_id):
 
 
 @login_required
+@redirect_pending_users
 def delete_game_view(request, game_id):
     if not user_is_coach(request.user):
         raise PermissionDenied
@@ -2278,6 +2783,7 @@ def delete_game_view(request, game_id):
 
 
 @login_required
+@redirect_pending_users
 def edit_game_view(request, game_id):
     if not user_is_coach(request.user):
         raise PermissionDenied
@@ -2304,6 +2810,7 @@ def edit_game_view(request, game_id):
 
 
 @login_required
+@redirect_pending_users
 def game_lineup_view(request, game_id):
     game = get_object_or_404(Game.objects.select_related('coach'), id=game_id)
     lineup_entries = game.lineup_entries.select_related('player')
@@ -2347,6 +2854,7 @@ def game_lineup_view(request, game_id):
 
 
 @login_required
+@redirect_pending_users
 def court_visualization_view(request):
     profile = ensure_profile(request.user)
     can_manage_lineup = user_is_coach(request.user)
@@ -2610,6 +3118,7 @@ def court_visualization_view(request):
 
 
 @login_required
+@redirect_pending_users
 def match_statistics_view(request):
     """View to create or edit match statistics for a player."""
     if not user_is_coach(request.user):
@@ -2636,6 +3145,7 @@ def match_statistics_view(request):
 
 
 @login_required
+@redirect_pending_users
 def match_statistics_list_view(request):
     """View to list all match statistics."""
     if not user_is_coach(request.user):
@@ -2787,6 +3297,7 @@ def generate_ai_insights(player, match_stats_qs=None, team_averages=None):
 
 
 @login_required
+@redirect_pending_users
 def smarttrain_view(request):
     if not user_is_coach(request.user):
         raise PermissionDenied
@@ -2870,6 +3381,7 @@ def smarttrain_view(request):
 
 
 @login_required
+@redirect_pending_users
 def ai_drill_review_view(request):
     """View for coaches to review, edit, and save AI-generated drills."""
     if not user_is_coach(request.user):

@@ -1,0 +1,82 @@
+{% extends 'myapp1/base.html' %}
+{% load static %}
+
+{% block title %}{{ title }} - VolleyMasters{% endblock %}
+
+{% block body %}
+<div class="auth-page">
+    <div class="auth-box form-box-wide">
+        <div class="auth-logo-panel">
+            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="auth-logo">
+        </div>
+
+        <div class="auth-form-panel">
+            <h1 class="auth-title left-title">{{ title }}</h1>
+            <p class="auth-subtitle left-subtitle">Update performance numbers for {{ player.name }}</p>
+
+            <form method="post" class="auth-form player-form-custom">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="form-errors">
+                    {{ form.non_field_errors }}
+                </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="{{ form.total_aces.id_for_label }}">Total Aces</label>
+                    {{ form.total_aces }}
+                    {{ form.total_aces.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.total_blocks.id_for_label }}">Total Blocks</label>
+                    {{ form.total_blocks }}
+                    {{ form.total_blocks.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.serve_percentage.id_for_label }}">Serve Percentage</label>
+                    {{ form.serve_percentage }}
+                    {{ form.serve_percentage.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.win_rate.id_for_label }}">Win Rate</label>
+                    {{ form.win_rate }}
+                    {{ form.win_rate.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.total_kills.id_for_label }}">Total Kills</label>
+                    {{ form.total_kills }}
+                    {{ form.total_kills.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.total_receptions.id_for_label }}">Total Receptions</label>
+                    {{ form.total_receptions }}
+                    {{ form.total_receptions.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.total_digs.id_for_label }}">Total Digs</label>
+                    {{ form.total_digs }}
+                    {{ form.total_digs.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.service_aces.id_for_label }}">Service Aces</label>
+                    {{ form.service_aces }}
+                    {{ form.service_aces.errors }}
+                </div>
+
+                <div class="player-form-actions">
+                    <button type="submit" class="vm-btn-outline auth-btn save-btn">Save Stats</button>
+                    <a href="{% url 'players_roster' %}" class="vm-btn-outline auth-btn cancel-btn">Back to Roster</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

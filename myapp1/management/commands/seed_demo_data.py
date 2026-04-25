@@ -126,6 +126,15 @@ FORMATION_COORDINATES = [
     (80, 38),
 ]
 
+DEMO_PLAYER_AVATAR_FILES = {
+    'Maya Haddad': 'demo_avatar_1.svg',
+    'Lynn Saab': 'demo_avatar_2.svg',
+    'Yara Ghosn': 'demo_avatar_3.svg',
+    'Celine Matar': 'demo_avatar_4.svg',
+    'Aya Rahal': 'demo_avatar_5.svg',
+    'Rita Fadel': 'demo_avatar_6.svg',
+}
+
 
 class Command(BaseCommand):
     help = 'Seed realistic VolleyMasters demo data using the Django ORM.'
@@ -305,6 +314,7 @@ class Command(BaseCommand):
                     team_name=team_name,
                     linked_player=player,
                     bio=f'{player.position} on {team_name}.',
+                    demo_avatar_filename=DEMO_PLAYER_AVATAR_FILES.get(player.name),
                 )
                 team_player_users.append(player_user)
             player_users[team_name] = team_player_users
@@ -528,13 +538,15 @@ class Command(BaseCommand):
         user.save()
         return user
 
-    def upsert_profile(self, user, role, team_name, linked_player, bio=''):
+    def upsert_profile(self, user, role, team_name, linked_player, bio='', demo_avatar_filename=None):
         profile, _ = UserProfile.objects.get_or_create(user=user)
         profile.role = role
         profile.team_name = team_name
         profile.linked_player = linked_player
         profile.bio = bio
         profile.phone_number = profile.phone_number or '+96170000000'
+        if demo_avatar_filename:
+            profile.profile_picture.name = f'profile_pictures/{demo_avatar_filename}'
         profile.save()
         return profile
 

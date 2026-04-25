@@ -759,6 +759,11 @@ a {
     display: block;
 }
 
+.topbar-logo-link {
+    display: inline-flex;
+    align-items: center;
+}
+
 .topbar-menu-btn {
     background: transparent;
     border: none;
@@ -826,6 +831,25 @@ a {
     align-items: center;
     justify-content: center;
     font-size: 1.5rem;
+}
+
+.player-avatar {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #F2D500;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.player-avatar-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #173D7A;
+    font-size: 1rem;
+    font-weight: 700;
+    background: #F2D500;
 }
 
 .player-card-name {
@@ -1448,9 +1472,171 @@ a {
     margin-bottom: 14px;
 }
 
+.notification-card {
+    margin-top: 0;
+    margin-bottom: 18px;
+}
+
+.unread-notification-card {
+    box-shadow: 0 0 0 2px rgba(242, 213, 0, 0.18);
+}
+
 .announcement-link {
     color: #F2D500;
     font-weight: 700;
+}
+
+.chat-thread-header-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 24px;
+}
+
+.chat-shell {
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr);
+    gap: 24px;
+}
+
+.chat-sidebar,
+.chat-conversation-panel {
+    min-height: 680px;
+}
+
+.chat-sidebar-section + .chat-sidebar-section {
+    margin-top: 24px;
+}
+
+.chat-sidebar-heading {
+    margin: 0 0 14px;
+    color: #F2D500;
+    font-size: 1.25rem;
+}
+
+.chat-thread-list {
+    display: grid;
+    gap: 18px;
+}
+
+.chat-thread-card {
+    display: block;
+    background: #2D568F;
+    border: 2px solid rgba(242, 213, 0, 0.6);
+    border-radius: 18px;
+    padding: 22px;
+    color: white;
+    text-decoration: none;
+    transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.chat-thread-card:hover {
+    transform: translateY(-2px);
+    border-color: #F2D500;
+}
+
+.chat-thread-card-active {
+    background: rgba(242, 213, 0, 0.14);
+    border-color: #F2D500;
+}
+
+.chat-thread-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.chat-thread-card h3 {
+    margin: 0;
+    font-size: 1.45rem;
+}
+
+.chat-thread-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.chat-thread-meta,
+.chat-thread-preview,
+.chat-thread-time {
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.chat-thread-meta {
+    margin: 16px 0 10px;
+}
+
+.chat-thread-preview {
+    margin: 0;
+    line-height: 1.6;
+}
+
+.chat-thread-title {
+    margin-bottom: 8px;
+}
+
+.chat-thread-subtitle {
+    margin-bottom: 0;
+}
+
+.chat-message-list {
+    display: grid;
+    gap: 14px;
+    max-height: 520px;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+
+.chat-bubble {
+    max-width: 760px;
+    background: rgba(14, 31, 79, 0.55);
+    border: 2px solid rgba(242, 213, 0, 0.45);
+    border-radius: 18px 18px 18px 6px;
+    padding: 16px 18px;
+    color: white;
+}
+
+.chat-bubble-own {
+    margin-left: auto;
+    background: rgba(242, 213, 0, 0.16);
+    border-color: #F2D500;
+    border-radius: 18px 18px 6px 18px;
+}
+
+.chat-bubble-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 10px;
+    color: rgba(255, 255, 255, 0.76);
+    font-size: 0.95rem;
+}
+
+.chat-bubble p {
+    margin: 0;
+    line-height: 1.6;
+}
+
+.chat-thread-context,
+.chat-form-card {
+    margin-top: 22px;
+}
+
+.chat-thread-context {
+    background: rgba(14, 31, 79, 0.45);
+    border: 2px solid rgba(242, 213, 0, 0.35);
+    border-radius: 16px;
+    padding: 16px 18px;
+    margin-bottom: 20px;
+}
+
+.chat-empty-state,
+.chat-conversation-empty {
+    min-height: 120px;
 }
 
 .court-layout {
@@ -1539,43 +1725,6 @@ a {
     margin-bottom: 18px;
 }
 
-.court-layout-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 18px;
-}
-
-.court-layout-legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    color: rgba(255, 255, 255, 0.9);
-    font-weight: 600;
-}
-
-.court-layout-swatch {
-    width: 14px;
-    height: 14px;
-    border-radius: 4px;
-    display: inline-block;
-}
-
-.court-layout-swatch-team {
-    background: #ffffff;
-    border: 2px solid rgba(242, 213, 0, 0.8);
-}
-
-.court-layout-swatch-opponent {
-    background: rgba(255, 255, 255, 0.72);
-    border: 2px solid rgba(242, 213, 0, 0.4);
-}
-
-.court-layout-swatch-zone {
-    background: rgba(255, 255, 255, 0.16);
-    border: 1px dashed rgba(255, 255, 255, 0.55);
-}
-
 .court-surface {
     position: relative;
     min-height: 640px;
@@ -1621,31 +1770,6 @@ a {
     display: none;
 }
 
-.court-zone-label {
-    position: absolute;
-    transform: translate(-50%, -50%);
-    padding: 4px 8px;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    line-height: 1;
-    z-index: 1;
-}
-
-.team-zone-label {
-    margin-top: -52px;
-    background: rgba(255, 255, 255, 0.16);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    color: #ffffff;
-}
-
-.opponent-zone-label {
-    margin-top: 52px;
-    background: rgba(242, 213, 0, 0.16);
-    border: 1px solid rgba(242, 213, 0, 0.35);
-    color: #ffe997;
-}
-
 .starter-player-dot {
     background: #ffffff;
     color: #173D7A;
@@ -1688,34 +1812,6 @@ a {
 
 .opponent-player-dot small {
     display: none;
-}
-
-.court-layout-summary {
-    margin-top: 22px;
-}
-
-.court-layout-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-}
-
-.court-layout-zone-card {
-    padding: 16px;
-    border-radius: 16px;
-    background: rgba(13, 20, 73, 0.5);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.court-layout-zone-card strong {
-    display: block;
-    margin-top: 6px;
-    color: #ffffff;
-}
-
-.court-layout-zone-card p {
-    margin: 8px 0 0;
-    color: rgba(255, 255, 255, 0.78);
 }
 
 .small-subtitle {
@@ -2266,6 +2362,16 @@ a {
 }
 
 @media (max-width: 600px) {
+    .chat-thread-header-row,
+    .chat-thread-card-header,
+    .chat-bubble-meta {
+        flex-direction: column;
+    }
+
+    .chat-shell {
+        grid-template-columns: 1fr;
+    }
+
     .booking-recommendation {
         flex-direction: column;
         align-items: flex-start;
