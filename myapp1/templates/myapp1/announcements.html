@@ -70,6 +70,24 @@
             {% endif %}
 
             <section class="content-card">
+                <h2 class="section-title">Filter Announcements</h2>
+                <form method="get" class="filter-form">
+                    <div class="form-group">
+                        <label for="category-filter">Category</label>
+                        <select name="category" id="category-filter" class="vm-input">
+                            <option value="">All Categories</option>
+                            {% for value, label in category_choices %}
+                            <option value="{{ value }}" {% if value == selected_category %}selected{% endif %}>
+                                {{ label }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="vm-btn-outline">Apply Filter</button>
+                </form>
+            </section>
+
+            <section class="content-card">
                 {% if can_create_announcement %}
                 <h2 class="section-title">Shared Updates</h2>
                 {% else %}

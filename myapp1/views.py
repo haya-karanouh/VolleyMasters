@@ -1430,6 +1430,9 @@ def archive_team_view(request, team_id):
 def announcements_view(request):
     can_create_announcement = request.user.is_authenticated and user_is_coach(request.user)
 
+    # Get category filter from query params
+    selected_category = request.GET.get('category', '')
+
     if request.method == 'POST':
         if not request.user.is_authenticated:
             return redirect('login')
@@ -1448,13 +1451,22 @@ def announcements_view(request):
 
     announcements = Announcement.objects.filter(is_archived=False).select_related('author')
 
+    # Apply category filter if selected
+    if selected_category:
+        announcements = announcements.filter(category=selected_category)
+
     for announcement in announcements:
         ensure_profile(announcement.author)
+
+    # Get all categories for the filter dropdown
+    category_choices = Announcement.CATEGORY_CHOICES
 
     return render(request, 'myapp1/announcements.html', {
         'form': form,
         'announcements': announcements,
         'can_create_announcement': can_create_announcement,
+        'selected_category': selected_category,
+        'category_choices': category_choices,
     })
 
 
