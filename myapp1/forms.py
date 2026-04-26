@@ -451,7 +451,8 @@ class VoleyPlayerForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['team_name'].choices = get_team_choices()
         self.fields['dateJoined'].input_formats = ['%Y-%m-%d']
-        
+
+
 class MatchStatisticsForm(forms.ModelForm):
     class Meta:
         model = MatchStatistics
@@ -487,12 +488,7 @@ class MatchStatisticsForm(forms.ModelForm):
             ])
         }
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # Order players by name
-        self.fields['player'].queryset = VoleyPlayer.objects.all().order_by('name')
-        # Order games by date (most recent first)
-        self.fields['game'].queryset = Game.objects.all().order_by('-match_date', '-start_time')
+
 
 class DrillForm(forms.ModelForm):
     class Meta:

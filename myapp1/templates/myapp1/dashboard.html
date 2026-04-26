@@ -8,41 +8,12 @@
 
     <main class="inner-page-content">
         <h1 class="players-page-title">Track What Matters</h1>
+
         {% if is_individual_dashboard %}
         <p class="players-page-subtitle">Your personal performance statistics</p>
         {% else %}
         <p class="players-page-subtitle">Real-time performance analytics for coaches and players</p>
         {% endif %}
-
-        <section class="content-card profile-summary-card">
-    <div class="profile-summary-wrap">
-        {% if profile.profile_picture %}
-        <img src="{{ profile.profile_picture.url }}" alt="Profile Picture" class="profile-summary-avatar">
-        {% else %}
-        <div class="profile-summary-avatar profile-summary-fallback">
-            {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
-        </div>
-        {% endif %}
-
-        <div class="profile-summary-text">
-            <h2 class="section-title" style="margin-bottom: 6px;">
-                {{ request.user.get_full_name|default:request.user.username }}
-            </h2>
-            <p class="players-page-subtitle" style="margin-bottom: 8px;">
-                {{ profile.role }}
-                {% if profile.linked_player %}
-                • {{ profile.linked_player.position }}
-                {% endif %}
-            </p>
-
-            {% if profile.bio %}
-            <p>{{ profile.bio }}</p>
-            {% else %}
-            <p style="opacity: 0.8;">No bio added yet.</p>
-            {% endif %}
-        </div>
-    </div>
-</section>
 
         {% if can_view_dashboard_filters %}
         <form method="get" class="dashboard-filters">
@@ -54,37 +25,64 @@
             </select>
 
             <select name="player" class="role-select" onchange="this.form.submit()">
-                {% for player in player_choices %}
-                <option value="{{ player.id }}" {% if selected_player_id == player.id|stringformat:"s" %}selected{% endif %}>
-                    {{ player.name }}
-                </option>
-                {% endfor %}
+                {% if player_choices %}
+                    {% for player in player_choices %}
+                    <option value="{{ player.id }}" {% if selected_player_id == player.id|stringformat:"s" %}selected{% endif %}>
+                        {{ player.name }}
+                    </option>
+                    {% endfor %}
+                {% else %}
+                    <option value="" selected>No players available</option>
+                {% endif %}
             </select>
         </form>
         {% endif %}
 
-        <div class="stats-grid">
-            <div class="stat-box">
-                <span class="stat-label">Total Aces</span>
-                <h3>{{ dashboard_stats.total_aces }}</h3>
-                <p>Current player stats</p>
+        <section class="section-block">
+            <div class="section-title-row">
+                <div>
+                    <h2 class="section-title">Current Player Statistics</h2>
+                    {% if dashboard_stats.player_name %}
+                    <p class="players-page-subtitle" style="margin: 6px 0 0 0;">
+                        {{ dashboard_stats.player_name }}
+                        {% if dashboard_stats.player_position %} • {{ dashboard_stats.player_position }}{% endif %}
+                    </p>
+                    {% endif %}
+                </div>
+
+                {% if can_manage_selected_player_stats and selected_player and selected_player.id %}
+                <a href="{% url 'update_player_statistics' selected_player.id %}" class="small-outline-btn">
+                    Update Stats
+                </a>
+                {% endif %}
             </div>
-            <div class="stat-box">
-                <span class="stat-label">Total Blocks</span>
-                <h3>{{ dashboard_stats.total_blocks }}</h3>
-                <p>Current player stats</p>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <span class="stat-label">Total Aces</span>
+                    <h3>{{ dashboard_stats.total_aces }}</h3>
+                    <p>Current player stats</p>
+                </div>
+
+                <div class="stat-box">
+                    <span class="stat-label">Total Blocks</span>
+                    <h3>{{ dashboard_stats.total_blocks }}</h3>
+                    <p>Current player stats</p>
+                </div>
+
+                <div class="stat-box">
+                    <span class="stat-label">Serve Percentage</span>
+                    <h3>{{ dashboard_stats.serve_percentage }}%</h3>
+                    <p>Current player stats</p>
+                </div>
+
+                <div class="stat-box">
+                    <span class="stat-label">Win Rate</span>
+                    <h3>{{ dashboard_stats.win_rate }}%</h3>
+                    <p>Current player stats</p>
+                </div>
             </div>
-            <div class="stat-box">
-                <span class="stat-label">Serve Percentage</span>
-                <h3>{{ dashboard_stats.serve_percentage }}%</h3>
-                <p>Current player stats</p>
-            </div>
-            <div class="stat-box">
-                <span class="stat-label">Win Rate</span>
-                <h3>{{ dashboard_stats.win_rate }}%</h3>
-                <p>Current player stats</p>
-            </div>
-        </div>
+        </section>
 
         {% if attendance_dashboard_insights %}
         <section class="section-block">
@@ -126,6 +124,7 @@
             <div class="section-title-row">
                 <h2 class="section-title">Performance Gaps</h2>
             </div>
+
             <div class="insights-row">
                 {% for gap in performance_gaps %}
                 <div class="insight-pill flash-error">{{ gap }}</div>
@@ -138,9 +137,12 @@
         <section class="section-block">
             <div class="section-title-row">
                 <h2 class="section-title">Team Trends</h2>
+
                 <div class="section-actions-inline">
                     <span class="small-pill active-pill">{{ team_statistics.team_label }}</span>
-                    <a href="{% url 'export_statistics' %}?team={{ selected_team|urlencode }}" class="small-outline-btn">Export CSV</a>
+                    <a href="{% url 'export_statistics' %}?team={{ selected_team|urlencode }}" class="small-outline-btn">
+                        Export CSV
+                    </a>
                 </div>
             </div>
 
@@ -150,16 +152,19 @@
                     <h3>{{ team_statistics.total_players }}</h3>
                     <p>Roster depth in the selected group</p>
                 </div>
+
                 <div class="stat-box">
                     <span class="stat-label">Active Players</span>
                     <h3>{{ team_statistics.active_players }}</h3>
                     <p>Players currently available to train and compete</p>
                 </div>
+
                 <div class="stat-box">
                     <span class="stat-label">Average Serve %</span>
                     <h3>{{ team_statistics.average_serve_percentage }}%</h3>
                     <p>Serving consistency across the team</p>
                 </div>
+
                 <div class="stat-box">
                     <span class="stat-label">Average Win Rate</span>
                     <h3>{{ team_statistics.average_win_rate }}%</h3>
@@ -172,10 +177,12 @@
                     Team Aces
                     <div>{{ team_statistics.total_aces }}</div>
                 </div>
+
                 <div class="booking-slot blue-slot">
                     Team Blocks
                     <div>{{ team_statistics.total_blocks }}</div>
                 </div>
+
                 <div class="booking-slot green-slot">
                     Team Kills
                     <div>{{ team_statistics.total_kills }}</div>
@@ -190,177 +197,194 @@
         </section>
         {% endif %}
 
-    <section class="section-block">
-    <div class="section-title-row">
-        <h2 class="section-title">Upcoming Games</h2>
-        <div class="section-actions-inline">
-            {% if is_individual_dashboard and dashboard_stats.player_position %}
-            <span class="small-pill active-pill">Position: {{ dashboard_stats.player_position }}</span>
-            {% endif %}
+        <section class="section-block">
+            <div class="section-title-row">
+                <h2 class="section-title">Upcoming Games</h2>
 
-            {% if can_manage_games %}
-            <span class="small-pill active-pill">Coach Controls</span>
-            {% endif %}
-        </div>
-    </div>
+                <div class="section-actions-inline">
+                    {% if is_individual_dashboard and dashboard_stats.player_position %}
+                    <span class="small-pill active-pill">Position: {{ dashboard_stats.player_position }}</span>
+                    {% endif %}
 
-    <div class="two-column-layout">
-        {% if can_manage_games %}
-        <section class="content-card">
-            <h2 class="section-title">Court Slot Planner</h2>
-            <p class="players-page-subtitle">Pick a slot from the weekly calendar, hover to check availability, then save the court reservation in your name.</p>
-
-            <form method="post" class="auth-form">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="create_game">
-                <input type="hidden" name="status" value="Scheduled">
-
-                {% if game_form.non_field_errors %}
-                <div class="form-errors">
-                    {{ game_form.non_field_errors }}
+                    {% if can_manage_games %}
+                    <span class="small-pill active-pill">Coach Controls</span>
+                    {% endif %}
                 </div>
+            </div>
+
+            <div class="two-column-layout">
+                {% if can_manage_games %}
+                <section class="content-card">
+                    <h2 class="section-title">Court Slot Planner</h2>
+                    <p class="players-page-subtitle">
+                        Pick a slot from the weekly calendar, hover to check availability, then save the court reservation in your name.
+                    </p>
+
+                    <form method="post" class="auth-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="create_game">
+                        <input type="hidden" name="status" value="Scheduled">
+
+                        {% if game_form.non_field_errors %}
+                        <div class="form-errors">
+                            {{ game_form.non_field_errors }}
+                        </div>
+                        {% endif %}
+
+                        <div class="form-group">
+                            <label>Weekly Court Availability</label>
+
+                            <div class="schedule-board-wrap">
+                                <div class="schedule-board">
+                                    <div class="schedule-header schedule-time-label">Time</div>
+
+                                    {% for calendar_date in schedule_calendar.dates %}
+                                    <div class="schedule-header">
+                                        <strong>{{ calendar_date|date:"D" }}</strong>
+                                        <span>{{ calendar_date|date:"M j" }}</span>
+                                    </div>
+                                    {% endfor %}
+
+                                    {% for row in schedule_calendar.rows %}
+                                    <div class="schedule-time-label">{{ row.label }}</div>
+
+                                    {% for slot in row.slots %}
+                                    <button
+                                        type="button"
+                                        class="schedule-slot schedule-slot-{{ slot.status }} {% if selected_schedule_slot and selected_schedule_slot.match_date == slot.date|date:'Y-m-d' and selected_schedule_slot.start_time == slot.start_time and selected_schedule_slot.end_time == slot.end_time %}is-selected-slot{% endif %}"
+                                        data-schedule-slot
+                                        data-date="{{ slot.date|date:'Y-m-d' }}"
+                                        data-start="{{ slot.start_time }}"
+                                        data-end="{{ slot.end_time }}"
+                                        data-courts="{{ slot.available_courts|join:'|' }}"
+                                        title="{{ slot.tooltip }}"
+                                        {% if not slot.available_courts %}disabled{% endif %}
+                                    >
+                                        <span class="schedule-slot-status">
+                                            {% if slot.available_courts %}
+                                                {{ slot.availability_label }}
+                                            {% else %}
+                                                Booked
+                                            {% endif %}
+                                        </span>
+                                    </button>
+                                    {% endfor %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+
+                            <p class="players-page-subtitle small-subtitle">
+                                Hover a slot to see available courts and any current reservations. Click a slot to load its courts below.
+                            </p>
+                        </div>
+
+                        <div class="content-card schedule-selection-summary">
+                            <span class="stat-label">Selected Slot</span>
+
+                            <h3 data-selected-slot-label>
+                                {% if selected_schedule_slot %}
+                                    {{ selected_schedule_slot.match_date }} | {{ selected_schedule_slot.start_time }} - {{ selected_schedule_slot.end_time }}
+                                {% else %}
+                                    No slot selected yet
+                                {% endif %}
+                            </h3>
+
+                            <p data-selected-slot-meta>
+                                {% if selected_schedule_slot and selected_schedule_slot.court %}
+                                    Court: {{ selected_schedule_slot.court }}
+                                {% else %}
+                                    Choose an open slot, then pick one of its available courts.
+                                {% endif %}
+                            </p>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="{{ game_form.team_name.id_for_label }}">Team</label>
+                            {{ game_form.team_name }}
+                            {{ game_form.team_name.errors }}
+                        </div>
+
+                        <div class="form-group">
+                            <label for="{{ game_form.opponent.id_for_label }}">Title / Opponent</label>
+                            {{ game_form.opponent }}
+                            {{ game_form.opponent.errors }}
+                        </div>
+
+                        <div class="form-group">
+                            <label for="{{ game_form.court.id_for_label }}">Court</label>
+                            {{ game_form.court }}
+                            {{ game_form.court.errors }}
+                        </div>
+
+                        <div class="scheduler-hidden-fields">
+                            {{ game_form.match_date }}
+                            {{ game_form.start_time }}
+                            {{ game_form.end_time }}
+                        </div>
+
+                        {{ game_form.match_date.errors }}
+                        {{ game_form.start_time.errors }}
+                        {{ game_form.end_time.errors }}
+
+                        <div class="form-group">
+                            <label for="{{ game_form.notes.id_for_label }}">Notes</label>
+                            {{ game_form.notes }}
+                            {{ game_form.notes.errors }}
+                        </div>
+
+                        <button type="submit" class="vm-btn-outline auth-btn">
+                            Save Court Reservation
+                        </button>
+                    </form>
+                </section>
                 {% endif %}
 
-                <div class="form-group">
-                    <label>Weekly Court Availability</label>
-                    <div class="schedule-board-wrap">
-                        <div class="schedule-board">
-                            <div class="schedule-header schedule-time-label">Time</div>
-                            {% for calendar_date in schedule_calendar.dates %}
-                            <div class="schedule-header">
-                                <strong>{{ calendar_date|date:"D" }}</strong>
-                                <span>{{ calendar_date|date:"M j" }}</span>
+                <section class="content-card">
+                    <h2 class="section-title">Upcoming Match Records</h2>
+
+                    <div class="session-list">
+                        {% for game in games %}
+                        <div class="session-item booking-item">
+                            <div>
+                                <strong>{{ game.team_name }} vs {{ game.opponent }}</strong>
+                                <p>{{ game.match_date }} | {{ game.start_time|time:"H:i" }} - {{ game.end_time|time:"H:i" }}</p>
+
+                                {% if game.court %}
+                                <p>Court: {{ game.court }}</p>
+                                {% endif %}
+
+                                <p>Status: {{ game.status }}</p>
                             </div>
-                            {% endfor %}
 
-                            {% for row in schedule_calendar.rows %}
-                            <div class="schedule-time-label">{{ row.label }}</div>
-                            {% for slot in row.slots %}
-                            <button
-                                type="button"
-                                class="schedule-slot schedule-slot-{{ slot.status }} {% if selected_schedule_slot and selected_schedule_slot.match_date == slot.date|date:'Y-m-d' and selected_schedule_slot.start_time == slot.start_time and selected_schedule_slot.end_time == slot.end_time %}is-selected-slot{% endif %}"
-                                data-schedule-slot
-                                data-date="{{ slot.date|date:'Y-m-d' }}"
-                                data-start="{{ slot.start_time }}"
-                                data-end="{{ slot.end_time }}"
-                                data-courts="{{ slot.available_courts|join:'|' }}"
-                                title="{{ slot.tooltip }}"
-                                {% if not slot.available_courts %}disabled{% endif %}
-                            >
-                                <span class="schedule-slot-status">
-                                    {% if slot.available_courts %}
-                                        {{ slot.availability_label }}
-                                    {% else %}
-                                        Booked
-                                    {% endif %}
-                                </span>
-                            </button>
-                            {% endfor %}
-                            {% endfor %}
+                            <div class="announcement-actions">
+                                <a href="{% url 'game_lineup' game.id %}" class="small-outline-btn">View Lineup</a>
+
+                                {% if game.id in manageable_game_ids %}
+                                <a href="{% url 'edit_game' game.id %}" class="small-outline-btn">Edit</a>
+
+                                {% if game.status != 'Cancelled' %}
+                                <form method="post" action="{% url 'cancel_game' game.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="small-outline-btn archive-btn">Cancel</button>
+                                </form>
+                                {% endif %}
+
+                                <form method="post" action="{% url 'delete_game' game.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="small-outline-btn deactivate-btn">Delete</button>
+                                </form>
+                                {% endif %}
+                            </div>
                         </div>
+                        {% empty %}
+                        <div class="empty-state-card">
+                            <p>No upcoming match records yet.</p>
+                        </div>
+                        {% endfor %}
                     </div>
-                    <p class="players-page-subtitle small-subtitle">Hover a slot to see available courts and any current reservations. Click a slot to load its courts below.</p>
-                </div>
-
-                <div class="content-card schedule-selection-summary">
-                    <span class="stat-label">Selected Slot</span>
-                    <h3 data-selected-slot-label>
-                        {% if selected_schedule_slot %}
-                            {{ selected_schedule_slot.match_date }} | {{ selected_schedule_slot.start_time }} - {{ selected_schedule_slot.end_time }}
-                        {% else %}
-                            No slot selected yet
-                        {% endif %}
-                    </h3>
-                    <p data-selected-slot-meta>
-                        {% if selected_schedule_slot.court %}
-                            Court: {{ selected_schedule_slot.court }}
-                        {% else %}
-                            Choose an open slot, then pick one of its available courts.
-                        {% endif %}
-                    </p>
-                </div>
-
-                <div class="form-group">
-                    <label for="{{ game_form.team_name.id_for_label }}">Team</label>
-                    {{ game_form.team_name }}
-                    {{ game_form.team_name.errors }}
-                </div>
-
-                <div class="form-group">
-                    <label for="{{ game_form.opponent.id_for_label }}">Title / Opponent</label>
-                    {{ game_form.opponent }}
-                    {{ game_form.opponent.errors }}
-                </div>
-
-                <div class="form-group">
-                    <label for="{{ game_form.court.id_for_label }}">Court</label>
-                    {{ game_form.court }}
-                    {{ game_form.court.errors }}
-                </div>
-
-                <div class="scheduler-hidden-fields">
-                    {{ game_form.match_date }}
-                    {{ game_form.start_time }}
-                    {{ game_form.end_time }}
-                </div>
-                {{ game_form.match_date.errors }}
-                {{ game_form.start_time.errors }}
-                {{ game_form.end_time.errors }}
-
-                <div class="form-group">
-                    <label for="{{ game_form.notes.id_for_label }}">Notes</label>
-                    {{ game_form.notes }}
-                    {{ game_form.notes.errors }}
-                </div>
-
-                <button type="submit" class="vm-btn-outline auth-btn">Save Court Reservation</button>
-            </form>
-        </section>
-        {% endif %}
-
-        <section class="content-card">
-            <h2 class="section-title">Upcoming Match Records</h2>
-
-            <div class="session-list">
-                {% for game in games %}
-                <div class="session-item booking-item">
-                    <div>
-                        <strong>{{ game.team_name }} vs {{ game.opponent }}</strong>
-                        <p>{{ game.match_date }} | {{ game.start_time|time:"H:i" }} - {{ game.end_time|time:"H:i" }}</p>
-                        {% if game.court %}
-                        <p>Court: {{ game.court }}</p>
-                        {% endif %}
-                        <p>Status: {{ game.status }}</p>
-                    </div>
-
-                    <div class="announcement-actions">
-                        <a href="{% url 'game_lineup' game.id %}" class="small-outline-btn">View Lineup</a>
-
-                        {% if game.id in manageable_game_ids %}
-                            <a href="{% url 'edit_game' game.id %}" class="small-outline-btn">Edit</a>
-                            {% if game.status != 'Cancelled' %}
-                            <form method="post" action="{% url 'cancel_game' game.id %}">
-                                {% csrf_token %}
-                                <button type="submit" class="small-outline-btn archive-btn">Cancel</button>
-                            </form>
-                            {% endif %}
-
-                            <form method="post" action="{% url 'delete_game' game.id %}">
-                                {% csrf_token %}
-                                <button type="submit" class="small-outline-btn deactivate-btn">Delete</button>
-                            </form>
-                        {% endif %}
-                    </div>
-                </div>
-                {% empty %}
-                <div class="empty-state-card">
-                    <p>No upcoming match records yet.</p>
-                </div>
-                {% endfor %}
+                </section>
             </div>
         </section>
-    </div>
-</section>
     </main>
 
     {% include 'myapp1/includes/menu_overlay.html' with active_page='dashboard' %}
@@ -369,10 +393,12 @@
 
 {% block scripts %}
 {% include 'myapp1/includes/menu_script.html' %}
+
 {% if can_manage_games %}
 <script>
     (function () {
         const slotButtons = Array.from(document.querySelectorAll('[data-schedule-slot]'));
+
         if (!slotButtons.length) {
             return;
         }
@@ -390,6 +416,7 @@
             }
 
             courtSelect.innerHTML = '';
+
             const placeholder = document.createElement('option');
             placeholder.value = '';
             placeholder.textContent = courts.length ? 'Choose available court' : 'No courts available in this slot';
@@ -399,9 +426,11 @@
                 const option = document.createElement('option');
                 option.value = courtName;
                 option.textContent = courtName;
+
                 if (selectedCourt && selectedCourt === courtName) {
                     option.selected = true;
                 }
+
                 courtSelect.appendChild(option);
             });
 
@@ -421,9 +450,11 @@
             if (dateInput) {
                 dateInput.value = button.dataset.date;
             }
+
             if (startInput) {
                 startInput.value = button.dataset.start;
             }
+
             if (endInput) {
                 endInput.value = button.dataset.end;
             }
@@ -433,6 +464,7 @@
             if (selectedLabel) {
                 selectedLabel.textContent = `${button.dataset.date} | ${button.dataset.start} - ${button.dataset.end}`;
             }
+
             if (selectedMeta) {
                 selectedMeta.textContent = courts.length
                     ? `Available courts: ${courts.join(', ')}`

@@ -1,0 +1,74 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}VolleyMasters - Notifications{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' %}
+
+    <main class="inner-page-content">
+        <h1 class="players-page-title">Notifications</h1>
+        <p class="players-page-subtitle">Track team announcements and mark them as read when you are done.</p>
+
+        <div class="two-column-layout">
+            <section class="content-card">
+                <h2 class="section-title">Unread</h2>
+
+                {% for notification in unread_notifications %}
+                <div class="announcement-card notification-card unread-notification-card">
+                    <div class="announcement-heading-row">
+                        <h3>{{ notification.title }}</h3>
+                        <span class="small-pill active-pill">Unread</span>
+                    </div>
+                    <p class="announcement-meta">{{ notification.created_at|date:"F j, Y" }} at {{ notification.created_at|time:"g:i A" }}</p>
+                    <p>{{ notification.message }}</p>
+                    <div class="announcement-actions">
+                        {% if notification.related_announcement %}
+                        <a href="{% url 'announcements' %}" class="small-outline-btn">View Announcement</a>
+                        {% endif %}
+                        <form method="post" action="{% url 'mark_notification_read' notification.id %}">
+                            {% csrf_token %}
+                            <button type="submit" class="small-outline-btn">Mark as Read</button>
+                        </form>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="empty-state-card">
+                    <p>No unread notifications right now.</p>
+                </div>
+                {% endfor %}
+            </section>
+
+            <section class="content-card">
+                <h2 class="section-title">Read</h2>
+
+                {% for notification in read_notifications %}
+                <div class="announcement-card notification-card">
+                    <div class="announcement-heading-row">
+                        <h3>{{ notification.title }}</h3>
+                        <span class="small-pill read-status-pill">Read</span>
+                    </div>
+                    <p class="announcement-meta">{{ notification.created_at|date:"F j, Y" }} at {{ notification.created_at|time:"g:i A" }}</p>
+                    <p>{{ notification.message }}</p>
+                    {% if notification.related_announcement %}
+                    <div class="announcement-actions">
+                        <a href="{% url 'announcements' %}" class="small-outline-btn">View Announcement</a>
+                    </div>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <div class="empty-state-card">
+                    <p>No read notifications yet.</p>
+                </div>
+                {% endfor %}
+            </section>
+        </div>
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='notifications' %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
+{% endblock %}

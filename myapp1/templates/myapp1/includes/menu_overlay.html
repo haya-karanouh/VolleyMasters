@@ -27,6 +27,14 @@
         {% else %}
         <a href="{% url 'booking' %}" class="menu-link {% if active_page == 'booking' %}active-menu-link{% endif %}">Booking</a>
         {% endif %}
+        {% if request.user.is_authenticated %}
+        <a href="{% url 'notifications' %}" class="menu-link {% if active_page == 'notifications' %}active-menu-link{% endif %}">
+            Notifications{% if notification_unread_count %} ({{ notification_unread_count }}){% endif %}
+        </a>
+        {% endif %}
+        {% if request.user.is_authenticated and not request.user.is_staff and request.user.profile.role != 'Parent' %}
+        <a href="{% url 'chat_list' %}" class="menu-link {% if active_page == 'chat' %}active-menu-link{% endif %}">Chat</a>
+        {% endif %}
 
         <a href="{% url 'announcements' %}" class="menu-link {% if active_page == 'announcements' %}active-menu-link{% endif %}">Announcements</a>
 

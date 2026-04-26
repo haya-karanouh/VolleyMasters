@@ -34,12 +34,22 @@ class VoleyPlayer(models.Model):
     total_digs = models.PositiveIntegerField(default=0)
     service_aces = models.PositiveIntegerField(default=0)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['team_name', 'jersey_number'],
+                condition=models.Q(jersey_number__isnull=False) & ~models.Q(jersey_number=''),
+                name='unique_jersey_number_per_team',
+            ),
+        ]
+
     def __str__(self):
         return self.name
 
 
 class UserProfile(models.Model):
     ROLE_CHOICES = [
+        ('Pending', 'Pending'),
         ('Player', 'Player'),
         ('Parent', 'Parent'),
         ('Coach', 'Coach'),
@@ -49,7 +59,7 @@ class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     phone_number = models.CharField(max_length=20, blank=True)
     bio = models.TextField(blank=True)
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='Player')
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='Pending')
     team_name = models.CharField(
         max_length=50,
         choices=VoleyPlayer.TEAM_CHOICES,
@@ -203,27 +213,6 @@ class AnnouncementRead(models.Model):
 
     def __str__(self):
         return f"{self.user.username} read {self.announcement.title}"
-
-
-class AnnouncementReply(models.Model):
-    announcement = models.ForeignKey(
-        Announcement,
-        on_delete=models.CASCADE,
-        related_name='replies',
-    )
-    user = models.ForeignKey(
-        User,
-        on_delete=models.CASCADE,
-        related_name='announcement_replies',
-    )
-    message = models.TextField()
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ['created_at']
-
-    def __str__(self):
-        return f"{self.user.username} replied to {self.announcement.title}"
 
 
 class AttendanceSession(models.Model):
@@ -385,3 +374,22 @@ class SmartTrainPlan(models.Model):
 
     def __str__(self):
         return f"SmartTrain Plan - {self.player.name}"
+
+from django.conf import settings
+
+class AnnouncementReply(models.Model):
+    announcement = models.ForeignKey(
+        'Announcement',
+        on_delete=models.CASCADE,
+        related_name='replies'
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE
+    )
+    content = models.TextField(db_column='message')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Reply by {self.user} on {self.announcement}"
+    

@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .forms import EmailAuthenticationForm, GameForm, PracticeBookingForm
-from .models import AdminActivityLog, Announcement, AnnouncementRead, AttendanceRecord, AttendanceSession, Game, GameLineup, MatchStatistics, Payment, PracticeBooking, SmartTrainPlan, UserProfile, VoleyPlayer
+from .models import AdminActivityLog, Announcement, AnnouncementRead, AttendanceRecord, AttendanceSession, ChatMessage, ChatThread, Game, GameLineup, MatchStatistics, Notification, Payment, PracticeBooking, SmartTrainPlan, UserProfile, VoleyPlayer
 
 
 class LoginTests(TestCase):
@@ -81,6 +81,94 @@ class LoginTests(TestCase):
         response = self.client.get(reverse('dashboard'))
 
         self.assertRedirects(response, f"{reverse('login')}?next={reverse('dashboard')}")
+
+
+class PendingApprovalFlowTests(TestCase):
+    def test_signup_creates_pending_profile_and_redirects_to_waiting_page(self):
+        response = self.client.post(reverse('signup'), {
+            'full_name': 'Pending User',
+            'email': 'pending@example.com',
+            'password1': 'SecurePass123',
+            'password2': 'SecurePass123',
+        })
+
+        self.assertRedirects(response, reverse('pending_approval'))
+        user = User.objects.get(username='pending@example.com')
+        self.assertEqual(user.profile.role, 'Pending')
+
+    def test_pending_user_login_redirects_to_pending_approval(self):
+        user = User.objects.create_user(
+            username='pending@example.com',
+            email='pending@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=user, role='Pending')
+
+        response = self.client.post(reverse('login'), {
+            'username': 'pending@example.com',
+            'password': 'SecurePass123',
+        })
+
+        self.assertRedirects(response, reverse('pending_approval'))
+
+    def test_pending_user_is_redirected_away_from_dashboard(self):
+        user = User.objects.create_user(
+            username='pending@example.com',
+            email='pending@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=user, role='Pending')
+        self.client.login(username='pending@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('dashboard'))
+
+        self.assertRedirects(response, reverse('pending_approval'))
+
+    def test_pending_approval_page_shows_waiting_message(self):
+        user = User.objects.create_user(
+            username='pending@example.com',
+            email='pending@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=user, role='Pending')
+        self.client.login(username='pending@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('pending_approval'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Your account has been created and is waiting for admin approval.')
+        self.assertContains(response, 'Once an admin assigns your role, you will be able to access the platform.')
+
+    def test_admin_can_assign_pending_user_role_and_user_can_access_platform(self):
+        pending_user = User.objects.create_user(
+            username='pending@example.com',
+            email='pending@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=pending_user, role='Pending')
+        admin_user = User.objects.create_user(
+            username='admin@example.com',
+            email='admin@example.com',
+            password='SecurePass123',
+            is_staff=True,
+        )
+        UserProfile.objects.create(user=admin_user, role='Admin')
+        self.client.login(username='admin@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('update_user_role', args=[pending_user.id]), {
+            'role': 'Player',
+            'linked_player': '',
+            'team_name': '',
+        })
+
+        self.assertRedirects(response, reverse('admin_panel'))
+        pending_user.refresh_from_db()
+        self.assertEqual(pending_user.profile.role, 'Player')
+
+        self.client.logout()
+        self.client.login(username='pending@example.com', password='SecurePass123')
+        dashboard_response = self.client.get(reverse('dashboard'))
+        self.assertEqual(dashboard_response.status_code, 200)
 
 
 class PracticeBookingConflictTests(TestCase):
@@ -392,6 +480,85 @@ class GameEditingTests(TestCase):
         self.assertEqual(lineup_entry.match_service_aces, 1)
 
 
+class PlayerEditingFlowTests(TestCase):
+    def setUp(self):
+        self.coach = User.objects.create_user(
+            username='coachroster@example.com',
+            email='coachroster@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=self.coach, role='Coach')
+        self.player = VoleyPlayer.objects.create(
+            name='Lynn Saab',
+            dateJoined=date(2026, 1, 12),
+            position='Libero',
+            jersey_number='11',
+            team_name='Varsity A',
+            status='Active',
+            salary='0.00',
+            contactPerson='Parent B',
+            total_aces=3,
+            total_blocks=2,
+            serve_percentage='80.00',
+            win_rate='60.00',
+            total_kills=10,
+            total_receptions=12,
+            total_digs=14,
+            service_aces=1,
+        )
+
+    def test_coach_can_update_roster_fields_and_return_to_roster(self):
+        self.client.login(username='coachroster@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('update_player', args=[self.player.id]), {
+            'name': 'Lynn Saab',
+            'dateJoined': '2026-01-12',
+            'position': 'Libero',
+            'jersey_number': '99',
+            'team_name': 'JV Team',
+            'status': 'Active',
+            'salary': '0.00',
+            'contactPerson': 'Updated Contact',
+        })
+
+        self.assertRedirects(response, reverse('players_roster'))
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.jersey_number, '99')
+        self.assertEqual(self.player.team_name, 'JV Team')
+        self.assertEqual(self.player.contactPerson, 'Updated Contact')
+        self.assertEqual(self.player.total_aces, 3)
+        self.assertEqual(self.player.total_digs, 14)
+
+    def test_coach_cannot_save_duplicate_jersey_number_for_same_team(self):
+        VoleyPlayer.objects.create(
+            name='Maya Haddad',
+            dateJoined=date(2026, 1, 10),
+            position='Setter',
+            jersey_number='32',
+            team_name='Varsity A',
+            status='Active',
+            salary='0.00',
+            contactPerson='Parent A',
+        )
+        self.client.login(username='coachroster@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('update_player', args=[self.player.id]), {
+            'name': 'Lynn Saab',
+            'dateJoined': '2026-01-12',
+            'position': 'Libero',
+            'jersey_number': '32',
+            'team_name': 'Varsity A',
+            'status': 'Active',
+            'salary': '0.00',
+            'contactPerson': 'Parent B',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'already taken for that team')
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.jersey_number, '11')
+
+
 class ParentRosterTests(TestCase):
     def setUp(self):
         self.parent_user = User.objects.create_user(
@@ -450,8 +617,11 @@ class ParentRosterTests(TestCase):
 
         response = self.client.get(reverse('players_roster'))
 
-        self.assertContains(response, reverse('player_stats', args=[self.linked_player.id]))
+        self.assertNotContains(response, reverse('player_stats', args=[self.linked_player.id]))
         self.assertNotContains(response, reverse('player_stats', args=[self.teammate.id]))
+        self.assertNotContains(response, 'View Child Stats')
+        self.assertNotContains(response, 'View Stats')
+        self.assertNotContains(response, 'Update Stats')
         self.assertNotContains(response, reverse('update_player', args=[self.linked_player.id]))
         self.assertNotContains(response, reverse('delete_player', args=[self.linked_player.id]))
 
@@ -465,6 +635,26 @@ class ParentRosterTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'No linked child found yet.')
+
+    def test_roster_attaches_linked_profile_to_matching_player(self):
+        teammate_user = User.objects.create_user(
+            username='teammateprofile@example.com',
+            email='teammateprofile@example.com',
+            password='SecurePass123',
+        )
+        teammate_profile = UserProfile.objects.create(
+            user=teammate_user,
+            role='Player',
+            linked_player=self.teammate,
+        )
+        self.client.login(username='parent@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('players_roster'))
+
+        players = list(response.context['players'])
+        teammate = next(player for player in players if player.id == self.teammate.id)
+        self.assertEqual(teammate.linked_profile, teammate_profile)
+        self.assertEqual(teammate.avatar_initials, 'LS')
 
 
 class ParentPaymentsTests(TestCase):
@@ -684,6 +874,7 @@ class AnnouncementCreationTests(TestCase):
 
     def test_logged_in_coach_can_create_announcement(self):
         UserProfile.objects.create(user=self.coach, role='Coach')
+        UserProfile.objects.create(user=self.player, role='Player', team_name='Varsity A')
         self.client.login(username='coach@example.com', password='SecurePass123')
 
         response = self.client.post(reverse('announcements'), {
@@ -697,6 +888,37 @@ class AnnouncementCreationTests(TestCase):
         announcement = Announcement.objects.get(title='Extra Practice Session')
         self.assertEqual(announcement.author, self.coach)
         self.assertEqual(announcement.message, 'Practice starts at 6 PM on Court 1.')
+        notification = Notification.objects.get(user=self.player)
+        self.assertEqual(notification.related_announcement, announcement)
+        self.assertEqual(notification.title, 'Extra Practice Session')
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_announcement_notifies_linked_parent_for_matching_team(self):
+        UserProfile.objects.create(user=self.coach, role='Coach')
+        player_record = VoleyPlayer.objects.create(
+            name='Linked Child',
+            dateJoined=date(2026, 1, 10),
+            position='Setter',
+            jersey_number='7',
+            team_name='Varsity A',
+            status='Active',
+        )
+        parent_user = User.objects.create_user(
+            username='parentnotify@example.com',
+            email='parentnotify@example.com',
+            password='SecurePass123',
+        )
+        UserProfile.objects.create(user=parent_user, role='Parent', linked_player=player_record)
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        self.client.post(reverse('announcements'), {
+            'title': 'Family Update',
+            'category': 'Parents',
+            'team_name': 'Varsity A',
+            'message': 'Parents should see this update.',
+        })
+
+        self.assertTrue(Notification.objects.filter(user=parent_user, title='Family Update').exists())
 
     def test_announcement_requires_message(self):
         UserProfile.objects.create(user=self.coach, role='Coach')
@@ -924,6 +1146,193 @@ class AnnouncementCreationTests(TestCase):
             1,
         )
 
+    def test_notifications_page_lists_and_marks_notifications_as_read(self):
+        UserProfile.objects.create(user=self.player, role='Player')
+        notification = Notification.objects.create(
+            user=self.player,
+            title='New Match Time',
+            message='Your team match starts one hour earlier.',
+        )
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('notifications'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'New Match Time')
+        self.assertContains(response, 'Unread')
+        self.assertContains(response, 'Notifications (1)')
+
+        read_response = self.client.post(reverse('mark_notification_read', args=[notification.id]))
+        self.assertRedirects(read_response, reverse('notifications'))
+        notification.refresh_from_db()
+        self.assertTrue(notification.is_read)
+
+
+class ChatFeatureTests(TestCase):
+    def setUp(self):
+        self.coach = User.objects.create_user(
+            username='coachchat@example.com',
+            email='coachchat@example.com',
+            password='SecurePass123',
+            first_name='Casey',
+            last_name='Coach',
+        )
+        self.player_user = User.objects.create_user(
+            username='playerchat@example.com',
+            email='playerchat@example.com',
+            password='SecurePass123',
+            first_name='Parker',
+            last_name='Player',
+        )
+        self.teammate_user = User.objects.create_user(
+            username='teammate@example.com',
+            email='teammate@example.com',
+            password='SecurePass123',
+            first_name='Taylor',
+            last_name='Teammate',
+        )
+        self.parent_user = User.objects.create_user(
+            username='parentchat@example.com',
+            email='parentchat@example.com',
+            password='SecurePass123',
+            first_name='Pat',
+            last_name='Parent',
+        )
+        self.admin_user = User.objects.create_user(
+            username='adminchat@example.com',
+            email='adminchat@example.com',
+            password='SecurePass123',
+            is_staff=True,
+            first_name='Alex',
+            last_name='Admin',
+        )
+        self.other_player_user = User.objects.create_user(
+            username='otherteam@example.com',
+            email='otherteam@example.com',
+            password='SecurePass123',
+            first_name='Owen',
+            last_name='Other',
+        )
+
+        self.player = VoleyPlayer.objects.create(
+            name='Parker Player',
+            dateJoined=date(2026, 1, 10),
+            position='Setter',
+            jersey_number='8',
+            team_name='Varsity A',
+            status='Active',
+        )
+        self.teammate = VoleyPlayer.objects.create(
+            name='Taylor Teammate',
+            dateJoined=date(2026, 1, 10),
+            position='Outside Hitter',
+            jersey_number='9',
+            team_name='Varsity A',
+            status='Active',
+        )
+        self.other_player = VoleyPlayer.objects.create(
+            name='Owen Other',
+            dateJoined=date(2026, 1, 10),
+            position='Libero',
+            jersey_number='4',
+            team_name='Under 18',
+            status='Active',
+        )
+
+        UserProfile.objects.create(user=self.coach, role='Coach', team_name='Varsity A')
+        UserProfile.objects.create(user=self.player_user, role='Player', linked_player=self.player)
+        UserProfile.objects.create(user=self.teammate_user, role='Player', linked_player=self.teammate)
+        UserProfile.objects.create(user=self.parent_user, role='Parent', linked_player=self.player)
+        UserProfile.objects.create(user=self.admin_user, role='Admin')
+        UserProfile.objects.create(user=self.other_player_user, role='Player', linked_player=self.other_player)
+
+        self.announcement = Announcement.objects.create(
+            author=self.coach,
+            title='Practice Reminder',
+            category='Practice',
+            team_name='Varsity A',
+            message='Come ready for serve receive drills.',
+        )
+
+    def test_player_sees_team_chat_in_chat_list(self):
+        self.client.login(username='playerchat@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('chat_list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Varsity A')
+        self.assertContains(response, 'Team Chat')
+
+    def test_parent_does_not_get_team_chat_access(self):
+        self.client.login(username='parentchat@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('chat_list'))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_announcement_reply_creates_direct_chat_with_author(self):
+        self.client.login(username='playerchat@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('announcement_reply_chat', args=[self.announcement.id]))
+
+        thread = ChatThread.objects.get(thread_type='direct', related_announcement=self.announcement)
+        self.assertRedirects(response, f"{reverse('chat_list')}?thread={thread.id}")
+        self.assertTrue(thread.participants.filter(id=self.player_user.id).exists())
+        self.assertTrue(thread.participants.filter(id=self.coach.id).exists())
+
+    def test_parent_cannot_open_announcement_reply_chat(self):
+        self.client.login(username='parentchat@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('announcement_reply_chat', args=[self.announcement.id]))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_parent_cannot_open_direct_chat_with_player_announcement_author(self):
+        player_announcement = Announcement.objects.create(
+            author=self.teammate_user,
+            title='Player Note',
+            category='General',
+            team_name='Varsity A',
+            message='Parents should not open a player direct chat.',
+        )
+        self.client.login(username='parentchat@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('announcement_reply_chat', args=[player_announcement.id]))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_user_can_send_message_in_accessible_direct_chat(self):
+        thread = ChatThread.objects.create(title='Coach & Player', thread_type='direct')
+        thread.participants.add(self.coach, self.player_user)
+        self.client.login(username='playerchat@example.com', password='SecurePass123')
+
+        response = self.client.post(f"{reverse('chat_list')}?thread={thread.id}", {
+            'body': 'Can we review my rotations after practice?',
+        })
+
+        self.assertRedirects(response, f"{reverse('chat_list')}?thread={thread.id}")
+        self.assertTrue(
+            ChatMessage.objects.filter(thread=thread, sender=self.player_user, body__contains='review my rotations').exists()
+        )
+
+    def test_unrelated_user_cannot_access_direct_chat(self):
+        thread = ChatThread.objects.create(title='Coach & Player', thread_type='direct')
+        thread.participants.add(self.coach, self.player_user)
+        self.client.login(username='otherteam@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('chat_thread', args=[thread.id]))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_cannot_access_chat_page(self):
+        thread = ChatThread.objects.create(title='Coach & Player', thread_type='direct')
+        thread.participants.add(self.coach, self.player_user)
+        self.client.login(username='adminchat@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('chat_list'))
+
+        self.assertEqual(response.status_code, 403)
+
 
 class AdminUserDeactivationTests(TestCase):
     def setUp(self):
@@ -1064,6 +1473,14 @@ class DashboardAndBookingAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse('login'), response['Location'])
+
+    def test_dashboard_no_longer_shows_profile_summary_card(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'No bio added yet.')
 
     def test_player_cannot_create_booking(self):
         self.client.login(username='player@example.com', password='SecurePass123')
@@ -1368,6 +1785,34 @@ class DashboardAndBookingAccessTests(TestCase):
         response = self.client.get(reverse('dashboard'))
 
         self.assertNotContains(response, 'Team Trends')
+
+    def test_admin_dashboard_shows_update_stats_button_for_selected_player(self):
+        admin_user = User.objects.create_user(
+            username='admindashboard@example.com',
+            email='admindashboard@example.com',
+            password='SecurePass123',
+            is_staff=True,
+        )
+        UserProfile.objects.create(user=admin_user, role='Admin')
+        player = VoleyPlayer.objects.create(
+            name='Aya Rahal',
+            dateJoined=date(2026, 1, 5),
+            position='Setter',
+            jersey_number='21',
+            team_name='JV Team',
+            status='Active',
+            salary='900.00',
+            contactPerson='Coach',
+        )
+        self.client.login(username='admindashboard@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('dashboard'), {
+            'team': 'all',
+            'player': str(player.id),
+        })
+
+        self.assertContains(response, 'Current Player Statistics')
+        self.assertContains(response, reverse('update_player_statistics', args=[player.id]))
 
     def test_coach_can_export_statistics_report_as_csv(self):
         VoleyPlayer.objects.create(
@@ -1826,7 +2271,7 @@ class CourtVisualizationFormationTests(TestCase):
         self.assertNotContains(response, 'Drag starters on court')
         self.assertNotContains(response, 'Court order')
 
-    def test_court_page_renders_zone_based_court_layout(self):
+    def test_court_page_renders_simple_court_layout(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
 
         response = self.client.get(
@@ -1834,11 +2279,13 @@ class CourtVisualizationFormationTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Rendered Court Layout')
-        self.assertContains(response, 'Zone 1')
-        self.assertContains(response, 'Zone 6')
-        self.assertContains(response, self.player_one.name)
-        self.assertContains(response, self.player_two.name)
+        self.assertContains(response, 'Formation Board')
+        self.assertContains(response, 'Opponent Side')
+        self.assertNotContains(response, 'Rendered Court Layout')
+        self.assertNotContains(response, 'Zone 1')
+        self.assertNotContains(response, 'Zone 6')
+        self.assertContains(response, self.player_one.jersey_number)
+        self.assertContains(response, self.player_two.jersey_number)
 
     def test_position_changes_ignore_manual_coordinate_posts(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
@@ -1982,6 +2429,87 @@ class PlayerStatsViewTests(TestCase):
 
         self.assertNotContains(response, 'Workload Watch')
         self.assertNotContains(response, 'Player is already marked injured')
+
+    def test_coach_can_open_player_statistics_update_page(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('update_player_statistics', args=[self.player.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Update Stats')
+        self.assertContains(response, 'Total Aces')
+
+    def test_coach_can_update_player_statistics_and_return_to_roster(self):
+        self.client.login(username='coach@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('update_player_statistics', args=[self.player.id]), {
+            'total_aces': '20',
+            'total_blocks': '9',
+            'serve_percentage': '95.25',
+            'win_rate': '71.50',
+            'total_kills': '22',
+            'total_receptions': '48',
+            'total_digs': '36',
+            'service_aces': '10',
+        })
+
+        self.assertRedirects(response, f"{reverse('dashboard')}?team={self.player.team_name}&player={self.player.id}")
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.total_aces, 20)
+        self.assertEqual(self.player.total_blocks, 9)
+        self.assertEqual(str(self.player.serve_percentage), '95.25')
+        self.assertEqual(str(self.player.win_rate), '71.50')
+        self.assertEqual(self.player.total_kills, 22)
+        self.assertEqual(self.player.total_receptions, 48)
+        self.assertEqual(self.player.total_digs, 36)
+        self.assertEqual(self.player.service_aces, 10)
+
+    def test_admin_can_update_player_statistics(self):
+        admin_user = User.objects.create_user(
+            username='adminstats@example.com',
+            email='adminstats@example.com',
+            password='SecurePass123',
+            is_staff=True,
+        )
+        UserProfile.objects.create(user=admin_user, role='Admin')
+        self.client.login(username='adminstats@example.com', password='SecurePass123')
+
+        response = self.client.post(reverse('update_player_statistics', args=[self.player.id]), {
+            'total_aces': '18',
+            'total_blocks': '7',
+            'serve_percentage': '92.50',
+            'win_rate': '70.00',
+            'total_kills': '19',
+            'total_receptions': '45',
+            'total_digs': '32',
+            'service_aces': '9',
+        })
+
+        self.assertRedirects(response, f"{reverse('dashboard')}?team={self.player.team_name}&player={self.player.id}")
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.total_aces, 18)
+
+    def test_player_cannot_access_player_statistics_update_page(self):
+        self.client.login(username='player@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('update_player_statistics', args=[self.player.id]))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_parent_cannot_access_player_statistics_update_page(self):
+        parent_user = User.objects.create_user(
+            username='parentstats@example.com',
+            email='parentstats@example.com',
+            password='SecurePass123',
+        )
+        parent_profile = UserProfile.objects.create(user=parent_user, role='Parent')
+        parent_profile.linked_player = self.player
+        parent_profile.save(update_fields=['linked_player'])
+        self.client.login(username='parentstats@example.com', password='SecurePass123')
+
+        response = self.client.get(reverse('update_player_statistics', args=[self.player.id]))
+
+        self.assertEqual(response.status_code, 403)
 
 
 class SmartTrainViewTests(TestCase):

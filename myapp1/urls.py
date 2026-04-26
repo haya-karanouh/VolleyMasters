@@ -6,6 +6,7 @@ urlpatterns = [
     path('', views.home_view, name='home'),
     path('login/', views.login_view, name='login'),
     path('signup/', views.signup_view, name='signup'),
+    path('pending-approval/', views.pending_approval_view, name='pending_approval'),
     path('logout/', views.logout_view, name='logout'),
     path(
         'password-reset/',
@@ -52,7 +53,12 @@ urlpatterns = [
     path('booking/', views.booking_view, name='booking'),
     path('booking/<int:booking_id>/edit/', views.edit_booking, name='edit_booking'),
     path('payments/', views.payments_view, name='payments'),
+    path('notifications/', views.notifications_view, name='notifications'),
+    path('notifications/<int:notification_id>/read/', views.mark_notification_read_view, name='mark_notification_read'),
+    path('chat/', views.chat_list_view, name='chat_list'),
+    path('chat/<int:thread_id>/', views.chat_thread_view, name='chat_thread'),
     path('announcements/', views.announcements_view, name='announcements'),
+    path('announcements/<int:announcement_id>/reply/', views.announcement_reply_chat_view, name='announcement_reply_chat'),
     path('announcements/<int:announcement_id>/read/', views.mark_announcement_read_view, name='mark_announcement_read'),
     path('announcements/<int:announcement_id>/edit/', views.edit_announcement_view, name='edit_announcement'),
     path('announcements/<int:announcement_id>/archive/', views.archive_announcement_view, name='archive_announcement'),
@@ -68,6 +74,7 @@ urlpatterns = [
 
     path('player-list/', views.player_list, name='player_list'),
     path('players/<int:player_id>/stats/', views.player_stats_view, name='player_stats'),
+    path('players/<int:player_id>/stats/update/', views.update_player_statistics, name='update_player_statistics'),
     path('add/', views.add_player, name='add_player'),
     path('update/<int:player_id>/', views.update_player, name='update_player'),
     path('delete/<int:player_id>/', views.delete_player, name='delete_player'),

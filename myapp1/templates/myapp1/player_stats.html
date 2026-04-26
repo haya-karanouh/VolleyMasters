@@ -121,6 +121,9 @@
 
         <div class="player-form-actions">
             <a href="{% url 'players_roster' %}" class="vm-btn-outline auth-btn cancel-btn">Back to Roster</a>
+            {% if can_manage_player_stats %}
+            <a href="{% url 'update_player_statistics' player.id %}" class="vm-btn-outline auth-btn">Update Stats</a>
+            {% endif %}
             {% if can_manage_player %}
             <a href="{% url 'update_player' player.id %}" class="vm-btn-outline auth-btn">Edit Player</a>
             {% endif %}

@@ -1,5 +1,7 @@
 {% load static %}
 <header class="app-topbar">
-    <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="topbar-logo">
+    <a href="{% url 'home' %}" class="topbar-logo-link" aria-label="Go to home page">
+        <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="topbar-logo">
+    </a>
     <button class="topbar-menu-btn" type="button" onclick="openMenu()">☰</button>
 </header>
