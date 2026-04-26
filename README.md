@@ -1,4 +1,4 @@
-# EECE430Sp2526GroupXX
+# EECE430Sp2526Group11
 
 Dockerized Django Player List project.
 
