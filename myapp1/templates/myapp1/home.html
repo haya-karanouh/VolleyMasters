@@ -28,12 +28,6 @@
                     The all-in-one platform for club operations, player development, and revenue growth.
                 </p>
 
-                {% if not request.user.is_authenticated %}
-                <div class="hero-buttons">
-                    <a href="{% url 'signup' %}" class="vm-btn-outline">Sign Up</a>
-                    <a href="{% url 'login' %}" class="vm-btn-outline">Login</a>
-                </div>
-                {% endif %}
             </section>
         </div>
     </section>
@@ -107,9 +101,6 @@
                 <div class="home-contact-card">
                     <span class="home-section-kicker">Location + Contact Us</span>
                     <h2 class="home-section-title">Stay connected with your club team.</h2>
-                    <p class="home-section-text">
-                        Use this section to share the official club location, contact details, and front-desk communication information for players, parents, and visitors.
-                    </p>
                     <div class="home-contact-list">
                         <div class="home-contact-item">
                             <span class="home-contact-label">Phone</span>
@@ -127,9 +118,9 @@
         <section class="home-cta-section reveal-section">
             <div class="home-cta-card">
                 <span class="home-section-kicker">Ready to Start?</span>
-                <h2 class="home-section-title">Ready to manage your volleyball club smarter?</h2>
+                <h2 class="home-section-title">Ready to train, follow, and support your volleyball club smarter?</h2>
                 <p class="home-section-text">
-                    Bring scheduling, communication, attendance, and player development into one VolleyMasters workflow.
+                    Keep coaches, players, and parents connected through scheduling, communication, attendance, and player development in one VolleyMasters experience.
                 </p>
                 <div class="hero-buttons home-cta-buttons">
                     {% if request.user.is_authenticated %}
