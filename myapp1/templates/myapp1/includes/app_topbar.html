@@ -1,7 +1,25 @@
 {% load static %}
-<header class="app-topbar">
+<header class="app-topbar {% if topbar_variant == 'home' %}app-topbar-home{% endif %}">
     <a href="{% url 'home' %}" class="topbar-logo-link" aria-label="Go to home page">
         <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="topbar-logo">
     </a>
-    <button class="topbar-menu-btn" type="button" onclick="openMenu()">☰</button>
+    <div class="topbar-actions">
+        {% if request.user.is_authenticated %}
+        <a href="{% url 'edit_profile' %}" class="topbar-profile-chip" aria-label="Open edit profile">
+            {% with profile=request.user.profile %}
+                {% if profile.topbar_avatar_url %}
+                <img src="{{ profile.topbar_avatar_url }}" alt="{{ profile.topbar_display_name }} profile picture" class="topbar-profile-avatar">
+                {% else %}
+                <span class="topbar-profile-avatar topbar-profile-fallback">
+                    {{ profile.topbar_display_name|slice:":1"|upper }}
+                </span>
+                {% endif %}
+                <span class="topbar-profile-name">
+                    {{ profile.topbar_display_name }}
+                </span>
+            {% endwith %}
+        </a>
+        {% endif %}
+        <button class="topbar-menu-btn" type="button" onclick="openMenu()">☰</button>
+    </div>
 </header>

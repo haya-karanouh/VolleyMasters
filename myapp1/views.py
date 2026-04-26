@@ -97,7 +97,12 @@ def user_is_parent(user):
 
 
 def user_has_chat_access(user):
-    return False
+    if not user.is_authenticated:
+        return False
+    if user_is_admin(user):
+        return False
+    profile = ensure_profile(user)
+    return profile.role in ['Coach', 'Player', 'Parent']
 
 
 def user_is_pending(user):
@@ -125,23 +130,197 @@ def redirect_pending_users(view_func):
 
 
 def get_user_chat_team_names(user):
+    if not user.is_authenticated:
+        return set()
+    profile = ensure_profile(user)
+    if profile.role == 'Coach':
+        return set(get_user_managed_team_names(user))
+    if profile.role == 'Player' and profile.linked_player:
+        return {profile.linked_player.team_name}
     return set()
 
 
-def get_available_direct_chat_users(user):
-    return []
+def users_can_direct_chat(user_one, user_two):
+    if not user_one.is_authenticated or not user_two.is_authenticated:
+        return False
 
+    profile_one = ensure_profile(user_one)
+    profile_two = ensure_profile(user_two)
+    if profile_one.role == 'Pending' or profile_two.role == 'Pending':
+        return False
 
-def build_chat_thread_cards(user):
-    return []
+    roles = {profile_one.role, profile_two.role}
 
+    if roles == {'Parent', 'Coach'}:
+        parent_profile = profile_one if profile_one.role == 'Parent' else profile_two
+        coach_user = user_one if profile_one.role == 'Coach' else user_two
+        if not parent_profile.linked_player or not parent_profile.linked_player.team_name:
+            return False
+        return parent_profile.linked_player.team_name in get_user_managed_team_names(coach_user)
 
-def user_can_access_chat_thread(user, thread):
+    if 'Parent' in roles:
+        return False
+
+    shared_team_names = get_user_chat_team_names(user_one) & get_user_chat_team_names(user_two)
+    if not shared_team_names:
+        return False
+
+    if roles == {'Coach', 'Player'}:
+        return True
+    if roles == {'Player'}:
+        return True
     return False
 
 
 def get_or_create_direct_chat_thread(user_one, user_two, related_announcement=None):
-    raise PermissionDenied
+    if not users_can_direct_chat(user_one, user_two):
+        raise PermissionDenied
+
+    thread = (
+        ChatThread.objects.filter(thread_type='direct')
+        .filter(participants=user_one)
+        .filter(participants=user_two)
+        .distinct()
+        .first()
+    )
+    if thread is None:
+        thread = ChatThread.objects.create(
+            title=f'{user_one.get_full_name() or user_one.username} & {user_two.get_full_name() or user_two.username}',
+            thread_type='direct',
+            related_announcement=related_announcement,
+        )
+        thread.participants.add(user_one, user_two)
+    elif related_announcement and thread.related_announcement_id is None:
+        thread.related_announcement = related_announcement
+        thread.save(update_fields=['related_announcement'])
+
+    return thread
+
+
+def get_accessible_chat_threads(user):
+    if not user_has_chat_access(user):
+        return ChatThread.objects.none()
+
+    profile = ensure_profile(user)
+    accessible_thread_ids = set()
+
+    team_names = set()
+    if profile.role == 'Coach':
+        team_names.update(get_user_managed_team_names(user))
+    elif profile.role == 'Player' and profile.linked_player:
+        team_names.add(profile.linked_player.team_name)
+
+    for team_name in team_names:
+        thread = ensure_team_chat_thread(team_name)
+        accessible_thread_ids.add(thread.id)
+        thread.participants.add(user)
+
+    for contact in get_available_direct_chat_users(user):
+        thread = get_or_create_direct_chat_thread(user, contact)
+        accessible_thread_ids.add(thread.id)
+
+    direct_threads = ChatThread.objects.filter(thread_type='direct', participants=user).distinct()
+    accessible_thread_ids.update(direct_threads.values_list('id', flat=True))
+
+    return ChatThread.objects.filter(id__in=accessible_thread_ids).prefetch_related('participants', 'messages__sender').distinct()
+
+
+def user_can_access_chat_thread(user, thread):
+    if not user.is_authenticated:
+        return False
+    if not user_has_chat_access(user):
+        return False
+    return get_accessible_chat_threads(user).filter(id=thread.id).exists()
+
+
+def get_available_direct_chat_users(user):
+    if not user_has_chat_access(user):
+        return []
+
+    profile = ensure_profile(user)
+    contacts = {}
+
+    if profile.role == 'Coach':
+        team_names = get_user_managed_team_names(user)
+        player_profiles = (
+            UserProfile.objects.select_related('user', 'linked_player')
+            .filter(role='Player', linked_player__team_name__in=team_names)
+            .exclude(user=user)
+        )
+        for player_profile in player_profiles:
+            contacts[player_profile.user_id] = player_profile.user
+    elif profile.role == 'Player' and profile.linked_player:
+        team_name = profile.linked_player.team_name
+        teammate_profiles = (
+            UserProfile.objects.select_related('user', 'linked_player')
+            .filter(role='Player', linked_player__team_name=team_name)
+            .exclude(user=user)
+        )
+        for teammate_profile in teammate_profiles:
+            contacts[teammate_profile.user_id] = teammate_profile.user
+
+        coach_profiles = UserProfile.objects.select_related('user').filter(role='Coach')
+        for coach_profile in coach_profiles:
+            if team_name in get_user_managed_team_names(coach_profile.user):
+                contacts[coach_profile.user_id] = coach_profile.user
+    elif profile.role == 'Parent':
+        if not profile.linked_player or not profile.linked_player.team_name:
+            return []
+
+        team_name = profile.linked_player.team_name
+        coach_profiles = UserProfile.objects.select_related('user').filter(role='Coach')
+        for coach_profile in coach_profiles:
+            if team_name in get_user_managed_team_names(coach_profile.user):
+                contacts[coach_profile.user_id] = coach_profile.user
+
+    return sorted(
+        contacts.values(),
+        key=lambda contact: (contact.get_full_name() or contact.username).lower(),
+    )
+
+
+def get_chat_thread_preview(thread):
+    last_message = thread.messages.order_by('-created_at').select_related('sender').first()
+    if last_message:
+        return {
+            'sender_name': last_message.sender.get_full_name() or last_message.sender.username,
+            'body': last_message.body,
+            'created_at': last_message.created_at,
+        }
+
+    if thread.thread_type == 'team':
+        return {
+            'sender_name': '',
+            'body': 'Start the team conversation here.',
+            'created_at': thread.created_at,
+        }
+
+    return {
+        'sender_name': '',
+        'body': 'Start a direct conversation here.',
+        'created_at': thread.created_at,
+    }
+
+
+def build_chat_thread_cards(user):
+    threads = list(get_accessible_chat_threads(user))
+    cards = []
+
+    for thread in threads:
+        preview = get_chat_thread_preview(thread)
+        other_participants = [
+            participant
+            for participant in thread.participants.all()
+            if participant.id != user.id
+        ]
+        cards.append({
+            'thread': thread,
+            'preview': preview,
+            'other_participants': other_participants,
+        })
+
+    cards.sort(key=lambda card: card['preview']['created_at'], reverse=True)
+    return cards
 
 
 def user_can_manage_attendance_session(user, session):
@@ -253,6 +432,39 @@ def build_court_slots(entries, opponent=False):
         )
 
     return slots
+
+
+def build_demo_opponent_entries(game):
+    demo_positions = [
+        'Setter',
+        'Outside Hitter',
+        'Libero',
+        'Middle Blocker',
+        'Opposite',
+        'Outside Hitter',
+    ]
+    entries = []
+
+    for index, position in enumerate(demo_positions, start=1):
+        formation_x, formation_y = get_opponent_formation_coordinates(index)
+        jersey_number = str(20 + index)
+        entries.append(
+            SimpleNamespace(
+                id=f"opp-demo-{game.id}-{index}",
+                jersey_snapshot=jersey_number,
+                assigned_position=position,
+                display_order=index,
+                formation_x=formation_x,
+                formation_y=formation_y,
+                player=SimpleNamespace(
+                    name=f'{game.opponent} Player {index}',
+                    position=position,
+                    jersey_number=jersey_number,
+                ),
+            )
+        )
+
+    return entries
 
 
 def lineup_positions_overlap(lineup_positions, minimum_spacing=FORMATION_OVERLAP_THRESHOLD):
@@ -1384,7 +1596,7 @@ def create_announcement_notifications(announcement):
     return
 
 
-def get_safe_redirect(request, fallback_name='dashboard'):
+def get_safe_redirect(request, fallback_name='home'):
     redirect_to = request.POST.get('next') or request.GET.get('next')
     if redirect_to and url_has_allowed_host_and_scheme(
         redirect_to,
@@ -1526,7 +1738,7 @@ def login_view(request):
             pending_redirect = get_pending_approval_redirect(request)
             if pending_redirect:
                 return pending_redirect
-            return redirect(get_safe_redirect(request, fallback_name='dashboard'))
+            return redirect(get_safe_redirect(request, fallback_name='home'))
     else:
         form = EmailAuthenticationForm()
 
@@ -2162,16 +2374,13 @@ def payments_view(request):
 @login_required
 @redirect_pending_users
 def notifications_view(request):
-    messages.info(request, 'Notifications are not enabled in this version.')
     return redirect('announcements')
 
 
 @login_required
 @redirect_pending_users
 def mark_notification_read_view(request, notification_id):
-    messages.info(request, 'Notifications are not enabled in this version.')
     return redirect('announcements')
-
 
 
 @login_required
@@ -2258,6 +2467,13 @@ def announcements_view(request):
 
     announcements = list(Announcement.objects.filter(is_archived=False).select_related('author'))
     read_announcement_ids = set()
+
+    if request.user.is_authenticated:
+        Notification.objects.filter(
+            user=request.user,
+            is_read=False,
+            related_announcement__isnull=False,
+        ).update(is_read=True)
 
     if request.user.is_authenticated and announcements:
         read_announcement_ids = set(
@@ -2361,22 +2577,81 @@ def archive_announcement_view(request, announcement_id):
 @login_required
 @redirect_pending_users
 def chat_list_view(request):
-    messages.info(request, 'Chat is not enabled in this version.')
-    return redirect('announcements')
+    if not user_has_chat_access(request.user):
+        raise PermissionDenied
+
+    profile = ensure_profile(request.user)
+    thread_cards = build_chat_thread_cards(request.user)
+    selected_thread = None
+    selected_thread_id = request.GET.get('thread')
+
+    if selected_thread_id:
+        selected_thread = next(
+            (card['thread'] for card in thread_cards if str(card['thread'].id) == str(selected_thread_id)),
+            None,
+        )
+    elif thread_cards:
+        selected_thread = thread_cards[0]['thread']
+
+    if request.method == 'POST':
+        if selected_thread is None:
+            raise PermissionDenied
+        form = ChatMessageForm(request.POST)
+        if form.is_valid():
+            message = form.save(commit=False)
+            message.thread = selected_thread
+            message.sender = request.user
+            message.save()
+            return redirect(f"{reverse('chat_list')}?thread={selected_thread.id}")
+    else:
+        form = ChatMessageForm()
+
+    selected_thread_messages = selected_thread.messages.all() if selected_thread else []
+    can_view_team_chats = profile.role != 'Parent'
+    team_thread_cards = [card for card in thread_cards if card['thread'].thread_type == 'team'] if can_view_team_chats else []
+    direct_thread_cards = [card for card in thread_cards if card['thread'].thread_type == 'direct']
+    parent_needs_player_link = profile.role == 'Parent' and not profile.linked_player
+
+    return render(request, 'myapp1/chat_list.html', {
+        'profile': profile,
+        'can_view_team_chats': can_view_team_chats,
+        'parent_needs_player_link': parent_needs_player_link,
+        'team_thread_cards': team_thread_cards,
+        'direct_thread_cards': direct_thread_cards,
+        'selected_thread': selected_thread,
+        'selected_thread_messages': selected_thread_messages,
+        'form': form,
+    })
 
 
 @login_required
 @redirect_pending_users
 def chat_thread_view(request, thread_id):
-    messages.info(request, 'Chat is not enabled in this version.')
-    return redirect('announcements')
+    if not user_has_chat_access(request.user):
+        raise PermissionDenied
+    thread = get_object_or_404(ChatThread.objects.prefetch_related('messages__sender', 'participants'), id=thread_id)
+    if not user_can_access_chat_thread(request.user, thread):
+        raise PermissionDenied
+    return redirect(f"{reverse('chat_list')}?thread={thread.id}")
 
 
 @login_required
 @redirect_pending_users
 def announcement_reply_chat_view(request, announcement_id):
-    messages.info(request, 'Use the reply box under the announcement instead.')
-    return redirect('announcements')
+    if not user_has_chat_access(request.user):
+        raise PermissionDenied
+
+    announcement = get_object_or_404(Announcement, id=announcement_id, is_archived=False)
+    if announcement.author_id == request.user.id:
+        return redirect('announcements')
+
+    try:
+        thread = get_or_create_direct_chat_thread(request.user, announcement.author, related_announcement=announcement)
+    except PermissionDenied:
+        messages.info(request, 'Direct reply is not available for this announcement.')
+        return redirect('announcements')
+
+    return redirect(f"{reverse('chat_list')}?thread={thread.id}")
 
 
 def build_attendance_dashboard_insights(selected_team='all'):
@@ -2690,10 +2965,10 @@ def game_lineup_view(request, game_id):
     lineup_entries = game.lineup_entries.select_related('player')
     can_manage_stats = user_can_manage_game(request.user, game)
 
-    if request.method == 'POST':
-        if not can_manage_stats:
-            raise PermissionDenied
+    if not can_manage_stats:
+        return redirect(f"{reverse('court_visualization')}?game={game.id}")
 
+    if request.method == 'POST':
         stat_field_names = [
             'match_aces',
             'match_blocks',
@@ -2836,8 +3111,15 @@ def court_visualization_view(request):
             'opponent_slots': opponent_slots,
         })
 
+    requested_game_id = request.GET.get('game')
+    selected_game = None
+    if requested_game_id:
+        selected_game = all_games.filter(id=requested_game_id).first()
+
     selected_team = request.GET.get('team')
-    if not selected_team and team_choices:
+    if selected_game:
+        selected_team = selected_game.team_name
+    elif not selected_team and team_choices:
         selected_team = team_choices[0]
 
     games_for_team = all_games.filter(team_name=selected_team) if selected_team else all_games.none()
@@ -2851,11 +3133,12 @@ def court_visualization_view(request):
             seen_dates.add(date_str)
 
     selected_date = request.GET.get('date')
-    if not selected_date and date_choices:
+    if selected_game:
+        selected_date = selected_game.match_date.isoformat()
+    elif not selected_date and date_choices:
         selected_date = date_choices[0]
 
-    selected_game = None
-    if selected_team and selected_date:
+    if not selected_game and selected_team and selected_date:
         selected_game = games_for_team.filter(match_date=selected_date).order_by('start_time').first()
 
     if request.method == 'POST':
@@ -2972,6 +3255,7 @@ def court_visualization_view(request):
                 entry.formation_x, entry.formation_y = get_default_formation_coordinates(entry.display_order)
                 entry.save(update_fields=['formation_x', 'formation_y'])
         team_slots = build_court_slots(active_starters)
+        opponent_entries = build_demo_opponent_entries(selected_game)
         opponent_slots = build_court_slots(opponent_entries, opponent=True)
 
     return render(request, 'myapp1/court_visualization.html', {
@@ -3264,6 +3548,7 @@ def smarttrain_view(request):
     attendance_overview = None
     performance_analysis = None
     generated_plan = ''
+    recommended_focus = []
     saved_plan_record = None
     plan_form = SmartTrainPlanForm()
 
@@ -3274,6 +3559,16 @@ def smarttrain_view(request):
         attendance_analysis = build_player_attendance_analysis(selected_player)
         attendance_overview = build_team_attendance_overview(selected_player.team_name)
         performance_analysis = build_player_performance_analysis(selected_player)
+        recommended_focus = []
+        if attendance_analysis['focus_points']:
+            recommended_focus.append(attendance_analysis['focus_points'][0])
+        recommended_focus.extend(
+            weakness['title']
+            for weakness in performance_analysis['weaknesses'][:2]
+            if weakness['title'] not in recommended_focus
+        )
+        if not recommended_focus:
+            recommended_focus.append('Maintain current training rhythm and review after the next cycle.')
         generated_plan = generate_smarttrain_plan(
             selected_player,
             attendance_analysis,
@@ -3323,6 +3618,7 @@ def smarttrain_view(request):
         'attendance_analysis': attendance_analysis,
         'attendance_overview': attendance_overview,
         'performance_analysis': performance_analysis,
+        'recommended_focus': recommended_focus,
         'generated_plan': generated_plan,
         'plan_form': plan_form,
         'saved_plan_record': saved_plan_record,

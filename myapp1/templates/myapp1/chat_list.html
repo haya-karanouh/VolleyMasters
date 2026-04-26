@@ -14,6 +14,12 @@
             <aside class="content-card chat-sidebar">
                 <h2 class="section-title">Chats</h2>
 
+                {% if parent_needs_player_link %}
+                    <div class="empty-state-card chat-empty-state">
+                        <p>No player is linked to your account yet. Please contact an admin.</p>
+                    </div>
+                {% else %}
+                {% if can_view_team_chats %}
                 <div class="chat-sidebar-section">
                     <h3 class="chat-sidebar-heading">Group Chats</h3>
                     {% if team_thread_cards %}
@@ -38,6 +44,7 @@
                         </div>
                     {% endif %}
                 </div>
+                {% endif %}
 
                 <div class="chat-sidebar-section">
                     <h3 class="chat-sidebar-heading">Direct Chats</h3>
@@ -70,10 +77,15 @@
                         </div>
                     {% endif %}
                 </div>
+                {% endif %}
             </aside>
 
             <section class="content-card chat-conversation-panel">
-                {% if selected_thread %}
+                {% if parent_needs_player_link %}
+                    <div class="empty-state-card chat-conversation-empty">
+                        <p>No player is linked to your account yet. Please contact an admin.</p>
+                    </div>
+                {% elif selected_thread %}
                     <div class="chat-thread-header-row">
                         <div>
                             <h2 class="section-title chat-thread-title">{{ selected_thread.title }}</h2>

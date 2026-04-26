@@ -357,7 +357,7 @@
                             </div>
 
                             <div class="announcement-actions">
-                                <a href="{% url 'game_lineup' game.id %}" class="small-outline-btn">View Lineup</a>
+                                <a href="{% url 'court_visualization' %}?game={{ game.id }}" class="small-outline-btn">View Lineup</a>
 
                                 {% if game.id in manageable_game_ids %}
                                 <a href="{% url 'edit_game' game.id %}" class="small-outline-btn">Edit</a>
@@ -383,8 +383,6 @@
                         {% endfor %}
                     </div>
                 </section>
-            </div>
-        </section>
     </main>
 
     {% include 'myapp1/includes/menu_overlay.html' with active_page='dashboard' %}

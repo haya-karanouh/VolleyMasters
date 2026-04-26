@@ -82,16 +82,31 @@ a {
 .home-bg {
     position: absolute;
     inset: 0;
+    overflow: hidden;
+    background-color: #0d2044;
     background-image: url("/static/myapp1/images/hero-volleyball.jpg");
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
 }
 
+.home-bg-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
 .home-overlay {
     position: absolute;
     inset: 0;
-    background: rgba(23, 61, 122, 0.55);
+    background: linear-gradient(
+        180deg,
+        rgba(10, 26, 57, 0.52) 0%,
+        rgba(10, 26, 57, 0.64) 48%,
+        rgba(10, 26, 57, 0.74) 100%
+    );
 }
 
 .home-content {
@@ -753,6 +768,13 @@ a {
     padding: 0 36px;
 }
 
+.app-topbar-home {
+    background: transparent;
+    position: relative;
+    z-index: 3;
+    padding: 22px 28px;
+}
+
 .topbar-logo {
     height: 72px;
     width: auto;
@@ -764,6 +786,75 @@ a {
     align-items: center;
 }
 
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-left: auto;
+    flex-wrap: nowrap;
+}
+
+.topbar-profile-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 0;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: #1b2340;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: opacity 0.18s ease, color 0.18s ease;
+}
+
+.topbar-profile-chip:hover {
+    opacity: 0.88;
+    color: #16203a;
+}
+
+.topbar-profile-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #F2D500;
+    flex-shrink: 0;
+    background: #ffffff;
+}
+
+.topbar-profile-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #173D7A;
+    color: #F2D500;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.topbar-profile-name {
+    font-size: 0.95rem;
+    font-weight: 700;
+    white-space: nowrap;
+    line-height: 1;
+    letter-spacing: 0.01em;
+}
+
+.app-topbar-home .topbar-profile-chip {
+    color: #ffffff;
+}
+
+.app-topbar-home .topbar-profile-chip:hover {
+    opacity: 0.88;
+    color: #ffffff;
+}
+
+.app-topbar-home .topbar-menu-btn {
+    color: #ffffff;
+}
+
 .topbar-menu-btn {
     background: transparent;
     border: none;
@@ -772,7 +863,11 @@ a {
     font-weight: 700;
     cursor: pointer;
     line-height: 1;
-    margin-left: auto;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
 }
 
 .topbar-menu-btn:hover {
@@ -997,6 +1092,23 @@ a {
 
     .topbar-menu-btn {
         font-size: 2rem;
+    }
+
+    .topbar-actions {
+        gap: 10px;
+    }
+
+    .topbar-profile-chip {
+        padding: 4px;
+    }
+
+    .topbar-profile-name {
+        display: none;
+    }
+
+    .topbar-profile-avatar {
+        width: 28px;
+        height: 28px;
     }
 
     .players-page-content {

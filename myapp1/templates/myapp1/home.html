@@ -5,14 +5,15 @@
 
 {% block body %}
 <div class="home-page">
-    <div class="home-bg"></div>
+    <div class="home-bg">
+        <video class="home-bg-video" autoplay muted loop playsinline>
+            <source src="{% static 'videos/homepage-bg.mp4' %}" type="video/mp4">
+        </video>
+    </div>
     <div class="home-overlay"></div>
 
     <div class="home-content">
-        <header class="home-header">
-            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="home-logo">
-            <button class="menu-btn" type="button" onclick="openMenu()">☰</button>
-        </header>
+        {% include 'myapp1/includes/app_topbar.html' with topbar_variant='home' %}
 
         <section class="hero-section">
             <h1 class="hero-title">

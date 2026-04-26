@@ -39,52 +39,50 @@
             </p>
         </section>
 
-        <section class="content-card">
-            <div class="section-title-row">
-                <div>
-                    <h2 class="section-title">Manual Drill Editing</h2>
-                    <p class="players-page-subtitle" style="margin-bottom: 0;">Create a drill, then edit it manually whenever the coach needs to adjust the plan.</p>
-                </div>
-                <a href="{% url 'ai_drill_review' %}" class="vm-btn-outline auth-btn" style="width: auto; min-width: 220px; margin-top: 0;">Create / Review Drill</a>
-            </div>
-
-            {% if saved_drills %}
-            <div class="session-list" style="margin-top: 18px;">
-                {% for drill in saved_drills %}
-                <div class="session-item booking-item">
-                    <div>
-                        <strong>{{ drill.title }}</strong>
-                        <p>{{ drill.description|truncatechars:140 }}</p>
-                        <p>
-                            {% if drill.is_ai_generated %}AI-generated drill{% else %}Manual drill{% endif %}
-                            • Last updated {{ drill.updated_at|date:"M d, Y H:i" }}
-                        </p>
-                    </div>
-                    <a href="{% url 'edit_drill' drill.id %}" class="small-outline-btn">Edit Drill</a>
-                </div>
-                {% endfor %}
-            </div>
-            {% else %}
-            <div class="empty-state-card" style="margin-top: 18px;">
-                <p>No drills saved yet. Click “Create / Review Drill” to save a drill, then it will appear here with an Edit button.</p>
-            </div>
-            {% endif %}
-        </section>
-
+        {% if analysis_generated and selected_player %}
         <section class="content-card smarttrain-plan-card">
             <div class="section-title-row">
-                <h2 class="section-title">Training Plan UI</h2>
-                {% if analysis_generated and selected_player %}
-                <span class="small-pill active-pill">Ready to Edit</span>
-                {% else %}
-                <span class="small-pill active-pill">Generate to Unlock</span>
-                {% endif %}
+                <h2 class="section-title">SmartTrain Results</h2>
+                <span class="small-pill active-pill">Plan Ready</span>
             </div>
 
-            {% if analysis_generated and selected_player %}
-            <p class="players-page-subtitle">Review the generated plan, adjust it for the athlete, and save the coach-approved version.</p>
+            <div class="section-block">
+                <h3 class="section-title">SmartTrain Analysis for {{ selected_player.name }}</h3>
+                <p class="players-page-subtitle">
+                    {{ selected_player.team_name }} • {{ selected_player.position }}
+                    {% if selected_player.jersey_number %}
+                    • Jersey #{{ selected_player.jersey_number }}
+                    {% endif %}
+                </p>
 
-            <form method="post" class="auth-form">
+                <div class="session-list" style="margin-top: 18px;">
+                    <div class="session-item booking-item">
+                        <div>
+                            <strong>Attendance Insight</strong>
+                            <p>{{ attendance_analysis.summary }}</p>
+                            <p>{{ attendance_analysis.window_label }} • Consistency {{ attendance_analysis.consistency_rate }}%</p>
+                        </div>
+                    </div>
+
+                    <div class="session-item booking-item">
+                        <div>
+                            <strong>Performance Gap</strong>
+                            <p>{{ performance_analysis.weaknesses.0.title }}</p>
+                            <p>{{ performance_analysis.weaknesses.0.recommendation }}</p>
+                        </div>
+                    </div>
+
+                    <div class="session-item booking-item">
+                        <div>
+                            <strong>Recommended Focus</strong>
+                            <p>{{ recommended_focus|join:', ' }}</p>
+                            <p>{{ performance_analysis.window_label }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <form method="post" class="auth-form" style="margin-top: 20px;">
                 {% csrf_token %}
                 <input type="hidden" name="team" value="{{ selected_team }}">
                 <input type="hidden" name="player" value="{{ selected_player.id }}">
@@ -94,40 +92,22 @@
                 {% endif %}
 
                 <div class="form-group">
-                    <label for="{{ plan_form.saved_plan.id_for_label }}">Coach-Editable Plan</label>
+                    <label for="{{ plan_form.saved_plan.id_for_label }}">Coach-Editable Training Plan</label>
                     {{ plan_form.saved_plan }}
                     {{ plan_form.saved_plan.errors }}
                 </div>
 
                 <div class="player-form-actions">
-                    <button type="submit" class="vm-btn-outline auth-btn save-btn">Save Modified Plan</button>
+                    <button type="submit" class="vm-btn-outline auth-btn save-btn">Save Training Plan</button>
                 </div>
             </form>
 
             <div class="section-block">
-                <h3 class="section-title">Latest Generated Baseline</h3>
+                <h3 class="section-title">Generated Plan Baseline</h3>
                 <pre class="smarttrain-plan-baseline">{{ generated_plan }}</pre>
             </div>
-            {% else %}
-            <div class="smarttrain-plan-placeholder">
-                <p class="players-page-subtitle">The training plan editor appears here after you generate analysis for a player.</p>
-                <div class="smarttrain-plan-preview">
-                    <div class="smarttrain-plan-preview-header">
-                        <strong>Coach-Editable Plan</strong>
-                        <span class="small-pill">Waiting for Analysis</span>
-                    </div>
-                    <div class="smarttrain-plan-preview-body">
-                        <p>1. Generate SmartTrain insights for the selected player.</p>
-                        <p>2. Review attendance and performance gaps.</p>
-                        <p>3. Customize weekly focuses, reps, and recovery notes.</p>
-                        <p>4. Save the final training plan for future follow-up.</p>
-                    </div>
-                </div>
-            </div>
-            {% endif %}
         </section>
 
-        {% if analysis_generated and selected_player %}
         <section class="content-card profile-summary-card">
             <div class="profile-summary-wrap">
                 <div class="profile-summary-avatar profile-summary-fallback">
@@ -249,11 +229,7 @@
             </section>
         </div>
 
-        {% elif players %}
-        <div class="empty-state-card">
-            <p>Select the player above, then press Generate to open the SmartTrain insights panels.</p>
-        </div>
-        {% else %}
+        {% elif not players %}
         <div class="empty-state-card">
             <p>No player found for the selected team yet.</p>
         </div>

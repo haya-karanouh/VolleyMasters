@@ -76,6 +76,31 @@ class UserProfile(models.Model):
         related_name='linked_users'
     )
 
+    @property
+    def topbar_display_name(self):
+        first_name = (self.user.first_name or '').strip()
+        if first_name:
+            return first_name.split()[0]
+        return self.user.username
+
+    @property
+    def topbar_avatar_url(self):
+        if self.profile_picture:
+            return self.profile_picture.url
+
+        if self.linked_player:
+            linked_profile_with_picture = self.linked_player.linked_users.exclude(
+                id=self.id
+            ).exclude(
+                profile_picture=''
+            ).exclude(
+                profile_picture__isnull=True
+            ).first()
+            if linked_profile_with_picture and linked_profile_with_picture.profile_picture:
+                return linked_profile_with_picture.profile_picture.url
+
+        return ''
+
     def __str__(self):
         return f"{self.user.username} - {self.role}"
 

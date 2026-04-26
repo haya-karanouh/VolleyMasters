@@ -194,6 +194,7 @@
 
 {% block scripts %}
 {% include 'myapp1/includes/menu_script.html' %}
+{% if can_manage_lineup and not demo_mode %}
 <script>
     (function () {
         const lineupCards = Array.from(document.querySelectorAll('[data-lineup-card]'));
@@ -297,4 +298,5 @@
         syncCourtPreview();
     }());
 </script>
+{% endif %}
 {% endblock %}
