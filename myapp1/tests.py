@@ -2369,22 +2369,20 @@ class CourtVisualizationFormationTests(TestCase):
             formation_y=18,
         )
 
-    def test_coach_can_save_position_based_lineup_layout(self):
+    def test_coach_can_save_drag_order_lineup_layout(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
 
         response = self.client.post(reverse('court_visualization'), {
             'game_id': str(self.game.id),
-            f'position_{self.entry_one.id}': 'Outside Hitter',
-            f'formation_x_{self.entry_one.id}': '34',
-            f'formation_y_{self.entry_one.id}': '24',
-            f'position_{self.entry_two.id}': 'Setter',
-            f'formation_x_{self.entry_two.id}': '68',
-            f'formation_y_{self.entry_two.id}': '40',
+            f'position_{self.entry_one.id}': 'Setter',
+            f'order_{self.entry_one.id}': '2',
+            f'position_{self.entry_two.id}': 'Outside Hitter',
+            f'order_{self.entry_two.id}': '1',
         })
 
         self.assertRedirects(
             response,
-            f"{reverse('court_visualization')}?team={self.game.team_name}&date={self.game.match_date.isoformat()}",
+            f"{reverse('court_visualization')}?game={self.game.id}&edit=1",
         )
         self.entry_one.refresh_from_db()
         self.entry_two.refresh_from_db()
@@ -2393,54 +2391,42 @@ class CourtVisualizationFormationTests(TestCase):
         self.assertEqual(self.entry_one.display_order, 2)
         self.assertEqual((self.entry_one.formation_x, self.entry_one.formation_y), (50, 18))
 
-    def test_manual_drag_copy_is_hidden_from_court_page(self):
+    def test_court_page_shows_edit_lineup_action_before_edit_mode(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
 
         response = self.client.get(
             f"{reverse('court_visualization')}?team={self.game.team_name}&date={self.game.match_date.isoformat()}"
         )
 
-        self.assertContains(response, "Changing a starter's position updates the court preview below.")
-        self.assertNotContains(response, 'Drag starters on court')
-        self.assertNotContains(response, 'Court order')
+        self.assertContains(response, 'Edit Lineup')
+        self.assertNotContains(response, 'Bench & Unassigned')
+        self.assertNotContains(response, 'Changing a starter&#x27;s position updates the court preview below.')
 
-    def test_court_page_renders_simple_court_layout(self):
+    def test_edit_mode_hides_dropdown_position_ui_and_shows_drag_builder(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
 
         response = self.client.get(
-            f"{reverse('court_visualization')}?team={self.game.team_name}&date={self.game.match_date.isoformat()}"
+            f"{reverse('court_visualization')}?game={self.game.id}&edit=1"
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Formation Board')
-        self.assertContains(response, 'Opponent Side')
-        self.assertNotContains(response, 'Rendered Court Layout')
-        self.assertNotContains(response, 'Zone 1')
-        self.assertNotContains(response, 'Zone 6')
-        self.assertContains(response, self.player_one.jersey_number)
-        self.assertContains(response, self.player_two.jersey_number)
+        self.assertContains(response, 'Edit Lineup Mode')
+        self.assertContains(response, 'Bench &amp; Unassigned')
+        self.assertContains(response, 'Save Lineup')
+        self.assertNotContains(response, '<select name="position_')
 
-    def test_position_changes_ignore_manual_coordinate_posts(self):
+    def test_court_page_renders_stylized_court_layout(self):
         self.client.login(username='coach@example.com', password='SecurePass123')
 
-        response = self.client.post(reverse('court_visualization'), {
-            'game_id': str(self.game.id),
-            f'position_{self.entry_one.id}': 'Setter',
-            f'formation_x_{self.entry_one.id}': '34',
-            f'formation_y_{self.entry_one.id}': '70',
-            f'position_{self.entry_two.id}': 'Outside Hitter',
-            f'formation_x_{self.entry_two.id}': '68',
-            f'formation_y_{self.entry_two.id}': '80',
-        })
-
-        self.assertRedirects(
-            response,
+        response = self.client.get(
             f"{reverse('court_visualization')}?team={self.game.team_name}&date={self.game.match_date.isoformat()}",
         )
-        self.entry_one.refresh_from_db()
-        self.entry_two.refresh_from_db()
-        self.assertEqual((self.entry_one.formation_x, self.entry_one.formation_y), (20, 18))
-        self.assertEqual((self.entry_two.formation_x, self.entry_two.formation_y), (50, 18))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Lineup Overview')
+        self.assertContains(response, 'Court View')
+        self.assertContains(response, self.player_one.jersey_number)
+        self.assertContains(response, self.player_two.jersey_number)
 
     def test_existing_lower_half_positions_are_normalized_to_team_half(self):
         self.entry_one.formation_y = 82
@@ -2522,6 +2508,7 @@ class CourtVisualizationFormationTests(TestCase):
         self.assertContains(response, '21')
         self.assertContains(response, '26')
         self.assertNotContains(response, 'No opponent lineup available yet.')
+        self.assertNotContains(response, 'Edit Lineup')
 
 
 class PlayerStatsViewTests(TestCase):

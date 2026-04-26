@@ -2468,14 +2468,15 @@ def announcements_view(request):
     announcements = list(Announcement.objects.filter(is_archived=False).select_related('author'))
     read_announcement_ids = set()
 
-    if request.user.is_authenticated:
-        Notification.objects.filter(
-            user=request.user,
-            is_read=False,
-            related_announcement__isnull=False,
-        ).update(is_read=True)
-
     if request.user.is_authenticated and announcements:
+        AnnouncementRead.objects.bulk_create(
+            [
+                AnnouncementRead(user=request.user, announcement=announcement)
+                for announcement in announcements
+            ],
+            ignore_conflicts=True,
+        )
+
         read_announcement_ids = set(
             AnnouncementRead.objects.filter(
                 user=request.user,
@@ -3008,6 +3009,7 @@ def court_visualization_view(request):
     profile = ensure_profile(request.user)
     can_manage_lineup = user_is_coach(request.user)
     demo_mode = False
+    edit_mode = False
 
     all_games = Game.objects.prefetch_related('lineup_entries__player').order_by(
         'team_name', 'match_date', 'start_time'
@@ -3098,6 +3100,7 @@ def court_visualization_view(request):
         return render(request, 'myapp1/court_visualization.html', {
             'profile': profile,
             'can_manage_lineup': can_manage_lineup,
+            'edit_mode': False,
             'team_choices': team_choices,
             'selected_team': selected_team,
             'date_choices': date_choices,
@@ -3105,6 +3108,7 @@ def court_visualization_view(request):
             'selected_game': selected_game,
             'lineup_entries': lineup_entries,
             'active_starters': active_starters,
+            'bench_entries': lineup_entries[6:],
             'team_slots': team_slots,
             'demo_mode': demo_mode,
             'opponent_entries': opponent_entries,
@@ -3141,6 +3145,9 @@ def court_visualization_view(request):
     if not selected_game and selected_team and selected_date:
         selected_game = games_for_team.filter(match_date=selected_date).order_by('start_time').first()
 
+    if can_manage_lineup and selected_game and request.GET.get('edit') == '1':
+        edit_mode = True
+
     if request.method == 'POST':
         if not can_manage_lineup:
             raise PermissionDenied
@@ -3150,58 +3157,49 @@ def court_visualization_view(request):
 
         for entry in game.lineup_entries.select_related('player'):
             assigned_position = request.POST.get(f'position_{entry.id}')
-            formation_x = request.POST.get(f'formation_x_{entry.id}')
-            formation_y = request.POST.get(f'formation_y_{entry.id}')
+            submitted_order = request.POST.get(f'order_{entry.id}')
 
             if assigned_position:
                 entry.assigned_position = assigned_position
 
-            if formation_x and formation_x.isdigit():
-                entry.formation_x = min(max(int(formation_x), 6), 94)
-
-            if formation_y and formation_y.isdigit():
-                entry.formation_y = min(max(int(formation_y), TEAM_HALF_TOP_BOUNDARY), TEAM_HALF_BOTTOM_BOUNDARY)
+            try:
+                display_order = int(submitted_order)
+            except (TypeError, ValueError):
+                display_order = entry.display_order
 
             updated_entries.append({
                 'id': entry.id,
                 'name': entry.player.name,
                 'assigned_position': entry.assigned_position,
-                'display_order': entry.display_order,
-                'formation_x': entry.formation_x,
-                'formation_y': entry.formation_y,
+                'display_order': max(display_order, 1),
             })
 
         starter_entries = sorted(
             [item for item in updated_entries if item['display_order'] <= 6],
-            key=lambda item: (
-                get_lineup_position_priority(item['assigned_position'], item['display_order']),
-                item['display_order'],
-                item['name'],
-            ),
+            key=lambda item: (item['display_order'], item['name']),
         )
         bench_entries = sorted(
             [item for item in updated_entries if item['display_order'] > 6],
             key=lambda item: (item['display_order'], item['name']),
         )
 
+        desired_starters = min(6, len(updated_entries))
+        if len(starter_entries) < desired_starters:
+            needed = desired_starters - len(starter_entries)
+            starter_entries.extend(bench_entries[:needed])
+            bench_entries = bench_entries[needed:]
+
         reordered_entries = []
-        for new_order, entry_data in enumerate(starter_entries + bench_entries, start=1):
+        for new_order, entry_data in enumerate(starter_entries, start=1):
+            entry_data['display_order'] = new_order
+            entry_data['formation_x'], entry_data['formation_y'] = get_default_formation_coordinates(new_order)
+            reordered_entries.append(entry_data)
+        for new_order, entry_data in enumerate(bench_entries, start=max(desired_starters, 6) + 1):
             entry_data['display_order'] = new_order
             entry_data['formation_x'], entry_data['formation_y'] = get_default_formation_coordinates(new_order)
             reordered_entries.append(entry_data)
 
         active_entries = reordered_entries[:6]
-        overlapping_entries = lineup_positions_overlap(active_entries)
-        if overlapping_entries:
-            first_entry, second_entry = overlapping_entries
-            messages.error(
-                request,
-                f"{first_entry['name']} overlaps with {second_entry['name']}. Move them farther apart before saving.",
-            )
-            return redirect(
-                f"{reverse('court_visualization')}?team={game.team_name}&date={game.match_date.isoformat()}"
-            )
-
         for entry in game.lineup_entries.select_related('player'):
             entry_data = next(item for item in reordered_entries if item['id'] == entry.id)
             entry.assigned_position = entry_data['assigned_position']
@@ -3212,7 +3210,7 @@ def court_visualization_view(request):
 
         messages.success(request, 'Lineup updated successfully.')
         return redirect(
-            f"{reverse('court_visualization')}?team={game.team_name}&date={game.match_date.isoformat()}"
+            f"{reverse('court_visualization')}?game={game.id}&edit=1"
         )
 
     lineup_entries = []
@@ -3254,6 +3252,7 @@ def court_visualization_view(request):
             for entry in active_starters:
                 entry.formation_x, entry.formation_y = get_default_formation_coordinates(entry.display_order)
                 entry.save(update_fields=['formation_x', 'formation_y'])
+            active_starters = lineup_entries[:6]
         team_slots = build_court_slots(active_starters)
         opponent_entries = build_demo_opponent_entries(selected_game)
         opponent_slots = build_court_slots(opponent_entries, opponent=True)
@@ -3261,6 +3260,7 @@ def court_visualization_view(request):
     return render(request, 'myapp1/court_visualization.html', {
         'profile': profile,
         'can_manage_lineup': can_manage_lineup,
+        'edit_mode': edit_mode,
         'team_choices': team_choices,
         'selected_team': selected_team or '',
         'date_choices': date_choices,
@@ -3268,6 +3268,7 @@ def court_visualization_view(request):
         'selected_game': selected_game,
         'lineup_entries': lineup_entries,
         'active_starters': active_starters,
+        'bench_entries': lineup_entries[6:],
         'team_slots': team_slots,
         'demo_mode': demo_mode,
         'opponent_entries': opponent_entries,
@@ -3321,80 +3322,12 @@ def update_player_totals_from_match_statistics(player):
 @login_required
 @redirect_pending_users
 def match_statistics_view(request):
-    """View to create or edit match statistics for a player."""
-    if not user_is_coach(request.user):
-        raise PermissionDenied
-
-    stats_id = request.GET.get('id')
-    stats_obj = None
-    old_player = None
-
-    if stats_id:
-        stats_obj = get_object_or_404(MatchStatistics, id=stats_id)
-        old_player = stats_obj.player
-
-    if request.method == 'POST':
-        form = MatchStatisticsForm(request.POST, instance=stats_obj)
-        if form.is_valid():
-            stats = form.save()
-            update_player_totals_from_match_statistics(stats.player)
-
-            if old_player and old_player.id != stats.player.id:
-                update_player_totals_from_match_statistics(old_player)
-
-            serve_percentage = stats.serve_percentage()
-            log_admin_activity(
-                request.user,
-                'Saved match statistics',
-                'MatchStatistics',
-                f'{stats.player.name} - {stats.game}',
-                (
-                    f'Points: {stats.points_scored}, Assists: {stats.assists}, '
-                    f'Blocks: {stats.blocks}, Aces: {stats.aces}, Errors: {stats.errors}, '
-                    f'Serves: {stats.successful_serves}/{stats.serve_attempts} '
-                    f'({serve_percentage}%), Won: {"Yes" if stats.game_won else "No"}'
-                )
-            )
-
-            messages.success(request, 'Match statistics saved successfully.')
-            return redirect('match_statistics_list')
-    else:
-        form = MatchStatisticsForm(instance=stats_obj)
-
-    return render(request, 'myapp1/match_statistics_form.html', {
-        'form': form,
-        'stats_obj': stats_obj,
-    })
+    return redirect('dashboard')
 
 @login_required
 @redirect_pending_users
 def match_statistics_list_view(request):
-    """View to list all match statistics."""
-    if not user_is_coach(request.user):
-        raise PermissionDenied
-
-    # Filter by player or game if specified
-    player_id = request.GET.get('player')
-    game_id = request.GET.get('game')
-
-    stats_queryset = MatchStatistics.objects.select_related('player', 'game')
-
-    if player_id:
-        stats_queryset = stats_queryset.filter(player_id=player_id)
-    if game_id:
-        stats_queryset = stats_queryset.filter(game_id=game_id)
-
-    # Get filter options
-    players = VoleyPlayer.objects.all().order_by('name')
-    games = Game.objects.all().order_by('-match_date', '-start_time')
-
-    return render(request, 'myapp1/match_statistics_list.html', {
-        'stats_list': stats_queryset,
-        'players': players,
-        'games': games,
-        'selected_player': player_id,
-        'selected_game': game_id,
-    })
+    return redirect('dashboard')
 
 
 # --- Performance Gap Detection Utilities ---
@@ -3597,7 +3530,6 @@ def smarttrain_view(request):
                     str(plan_record),
                     f'Manual SmartTrain plan edit for {selected_player.name}',
                 )
-                messages.success(request, 'SmartTrain plan saved successfully.')
                 return redirect(
                     f"{reverse('smarttrain')}?team={selected_player.team_name}"
                     f"&player={selected_player.id}&generate=1"

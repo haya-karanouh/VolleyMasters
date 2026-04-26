@@ -11,7 +11,6 @@
         {% else %}
         <a href="{% url 'court_visualization' %}" class="menu-link {% if active_page == 'court_visualization' %}active-menu-link{% endif %}">Court Visualization</a>
         {% endif %}
-        {% endif %}
         {% if request.user.is_authenticated %}
             {% if request.user.is_staff or request.user.profile.role == 'Coach' or request.user.profile.role == 'Parent' %}
             <a href="{% url 'players_roster' %}" class="menu-link {% if active_page == 'players_roster' %}active-menu-link{% endif %}">Teams</a>
@@ -42,7 +41,6 @@
         {% if request.user.is_authenticated %}
             {% if request.user.is_staff or request.user.profile.role == 'Coach' %}
             <a href="{% url 'attendance' %}" class="menu-link {% if active_page == 'attendance' %}active-menu-link{% endif %}">Attendance</a>
-            <a href="{% url 'match_statistics_list' %}" class="menu-link {% if active_page == 'match_statistics' %}active-menu-link{% endif %}">Match Statistics</a>
             {% endif %}
         {% endif %}
 

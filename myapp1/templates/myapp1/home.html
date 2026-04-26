@@ -5,36 +5,144 @@
 
 {% block body %}
 <div class="home-page">
-    <div class="home-bg">
-        <video class="home-bg-video" autoplay muted loop playsinline>
-            <source src="{% static 'videos/homepage-bg.mp4' %}" type="video/mp4">
-        </video>
-    </div>
-    <div class="home-overlay"></div>
+    <section class="home-hero-shell">
+        <div class="home-bg">
+            <video class="home-bg-video" autoplay muted loop playsinline>
+                <source src="{% static 'videos/homepage-bg.mp4' %}" type="video/mp4">
+            </video>
+        </div>
+        <div class="home-overlay"></div>
 
-    <div class="home-content">
-        {% include 'myapp1/includes/app_topbar.html' with topbar_variant='home' %}
+        <div class="home-content">
+            {% include 'myapp1/includes/app_topbar.html' with topbar_variant='home' %}
 
-        <section class="hero-section">
-            <h1 class="hero-title">
-                Where<br>
-                Volleyball<br>
-                Meets<br>
-                <span>Smart<br>Management</span>
-            </h1>
+            <section class="hero-section">
+                <h1 class="hero-title">
+                    Where<br>
+                    Volleyball<br>
+                    Meets<br>
+                    <span>Smart<br>Management</span>
+                </h1>
 
-            <p class="hero-subtitle">
-                The all-in-one platform for club operations, player development, and revenue growth.
-            </p>
+                <p class="hero-subtitle">
+                    The all-in-one platform for club operations, player development, and revenue growth.
+                </p>
 
-            {% if not request.user.is_authenticated %}
-            <div class="hero-buttons">
-                <a href="{% url 'signup' %}" class="vm-btn-outline">Sign Up</a>
-                <a href="{% url 'login' %}" class="vm-btn-outline">Login</a>
+                {% if not request.user.is_authenticated %}
+                <div class="hero-buttons">
+                    <a href="{% url 'signup' %}" class="vm-btn-outline">Sign Up</a>
+                    <a href="{% url 'login' %}" class="vm-btn-outline">Login</a>
+                </div>
+                {% endif %}
+            </section>
+        </div>
+    </section>
+
+    <main class="home-main-sections">
+        <section class="home-info-section reveal-section">
+            <div class="home-section-grid home-about-grid">
+                <div class="home-section-copy">
+                    <span class="home-section-kicker">About VolleyMasters</span>
+                    <h2 class="home-section-title">Built for smarter volleyball club operations.</h2>
+                    <p class="home-section-text">
+                        VolleyMasters is a smart volleyball club management platform that helps clubs coordinate teams, players, coaches, parents, bookings, attendance, announcements, payments, and performance tracking in one connected system.
+                    </p>
+                    <p class="home-section-text">
+                        It is designed to simplify daily club workflows while keeping each role focused on the tools that matter most, from coaching decisions and team communication to parent access and player development.
+                    </p>
+                </div>
+
+                <div class="home-carousel-shell" aria-label="VolleyMasters highlights">
+                    <div class="home-carousel-track">
+                        {# Replace these image paths later if you add dedicated homepage assets under myapp1/static/images/home/ #}
+                        <article class="home-image-card">
+                            <img src="{% static 'myapp1/images/volleyball-1.jpg' %}" alt="Volleyball training action">
+                        </article>
+                        <article class="home-image-card">
+                            <img src="{% static 'myapp1/images/volleyball-2.jpg' %}" alt="Volleyball match moment">
+                        </article>
+                        <article class="home-image-card">
+                            <img src="{% static 'myapp1/images/volleyball-3.jpg' %}" alt="Volleyball court preparation">
+                        </article>
+                        <article class="home-image-card">
+                            <img src="{% static 'myapp1/images/hero-volleyball.jpg' %}" alt="VolleyMasters hero scene">
+                        </article>
+                        <article class="home-image-card" aria-hidden="true">
+                            <img src="{% static 'myapp1/images/volleyball-1.jpg' %}" alt="">
+                        </article>
+                        <article class="home-image-card" aria-hidden="true">
+                            <img src="{% static 'myapp1/images/volleyball-2.jpg' %}" alt="">
+                        </article>
+                        <article class="home-image-card" aria-hidden="true">
+                            <img src="{% static 'myapp1/images/volleyball-3.jpg' %}" alt="">
+                        </article>
+                        <article class="home-image-card" aria-hidden="true">
+                            <img src="{% static 'myapp1/images/hero-volleyball.jpg' %}" alt="">
+                        </article>
+                    </div>
+                </div>
             </div>
-            {% endif %}
         </section>
-    </div>
+
+        <section class="home-info-section reveal-section">
+            <div class="home-section-grid home-location-grid">
+                <div class="home-map-card">
+                    <!-- Replace these demo coordinates with the real club location later. -->
+                    <iframe
+                        src="https://maps.google.com/maps?q=33.889500,35.505800+(VolleyMasters%20Club)&z=17&output=embed"
+                        width="100%"
+                        height="100%"
+                        style="border:0;"
+                        allowfullscreen=""
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        title="VolleyMasters location map">
+                    </iframe>
+                    <div class="home-map-label" aria-hidden="true">
+                        <span class="home-map-label-title">VolleyMasters Club</span>
+                        <span class="home-map-label-subtitle">Demo location, Beirut</span>
+                    </div>
+                </div>
+
+                <div class="home-contact-card">
+                    <span class="home-section-kicker">Location + Contact Us</span>
+                    <h2 class="home-section-title">Stay connected with your club team.</h2>
+                    <p class="home-section-text">
+                        Use this section to share the official club location, contact details, and front-desk communication information for players, parents, and visitors.
+                    </p>
+                    <div class="home-contact-list">
+                        <div class="home-contact-item">
+                            <span class="home-contact-label">Phone</span>
+                            <span>+961 00 000 000</span>
+                        </div>
+                        <div class="home-contact-item">
+                            <span class="home-contact-label">Email</span>
+                            <span>contact@volleymasters.test</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="home-cta-section reveal-section">
+            <div class="home-cta-card">
+                <span class="home-section-kicker">Ready to Start?</span>
+                <h2 class="home-section-title">Ready to manage your volleyball club smarter?</h2>
+                <p class="home-section-text">
+                    Bring scheduling, communication, attendance, and player development into one VolleyMasters workflow.
+                </p>
+                <div class="hero-buttons home-cta-buttons">
+                    {% if request.user.is_authenticated %}
+                    <a href="{% url 'dashboard' %}" class="vm-btn-outline">Open Dashboard</a>
+                    <a href="{% url 'announcements' %}" class="vm-btn-outline">Team News</a>
+                    {% else %}
+                    <a href="{% url 'login' %}" class="vm-btn-outline">Login</a>
+                    <a href="{% url 'signup' %}" class="vm-btn-outline">Sign Up</a>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+    </main>
 
     {% include 'myapp1/includes/menu_overlay.html' with active_page='home' %}
 </div>
@@ -42,4 +150,27 @@
 
 {% block scripts %}
 {% include 'myapp1/includes/menu_script.html' %}
+<script>
+    (function () {
+        const revealTargets = document.querySelectorAll('.reveal-section');
+        if (!revealTargets.length || !('IntersectionObserver' in window)) {
+            revealTargets.forEach((section) => section.classList.add('is-visible'));
+            return;
+        }
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-visible');
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, {
+            threshold: 0.18,
+            rootMargin: '0px 0px -60px 0px'
+        });
+
+        revealTargets.forEach((section) => observer.observe(section));
+    })();
+</script>
 {% endblock %}

@@ -1,58 +1,40 @@
 # VolleyMasters
 
-VolleyMasters is a Django web application for managing volleyball club operations in one place. It combines roster management, scheduling, attendance, announcements, chat, payments, lineup visualization, and player development tools into a role-based platform for admins, coaches, players, and parents.
+VolleyMasters is a Django web application for managing volleyball club operations in one place. It supports role-based workflows for administrators, coaches, players, and parents, covering areas such as roster management, court booking, attendance, announcements, payments, lineup visualization, and player development planning.
 
-## What the app does
+## Project Overview
 
-VolleyMasters helps a volleyball club manage:
-- player and team records
-- coach scheduling and court bookings
+The platform is organized around a single active Django app, `myapp1`, and uses SQLite for local development. The current implementation includes:
+
+- role-based dashboards
+- pending account approval for new signups
+- team and player management
+- court booking and schedule planning
 - attendance tracking
-- match planning and lineup visualization
-- player statistics
-- team announcements
-- parent payment tracking
-- simple in-app messaging
-- SmartTrain development insights and editable training plans
+- announcements and announcement read tracking
+- parent payments
+- lineup / court visualization
+- SmartTrain planning tools
+- simple in-platform chat
 
-## Main features
-
-- Role-based access for `Admin`, `Coach`, `Player`, `Parent`, and `Pending`
-- Pending approval flow for newly registered users
-- Admin panel for user approval, role assignment, team creation, and court management
-- Players & Roster with linked profile pictures and team-specific access
-- Dashboard with role-aware statistics and upcoming games
-- Booking calendar with weekly visual schedule and availability
-- Attendance management by team and date
-- Team announcements with unread count on `Team News`
-- Court visualization for game lineups
-- Player statistics viewing and coach/admin stat updates
-- Parent payments portal plus admin payment validation
-- Chat system with role-controlled access
-- SmartTrain coach/admin analysis and editable training plan generation
-- Demo data seeding command for presentation-ready content
-
-## Technologies used
+## Tech Stack
 
 - Python
-- Django `6.0.3`
+- Django 6.0.3
 - SQLite
 - Pillow
 - HTML templates
 - CSS
-- JavaScript (light frontend interactions only)
+- lightweight JavaScript
 
-## Project structure
+## Project Structure
 
 ```text
 mysite1/
 ├── manage.py
 ├── requirements.txt
 ├── db.sqlite3
-├── Dockerfile
-├── entrypoint.sh
 ├── media/
-│   └── profile_pictures/
 ├── mysite1/
 │   ├── settings.py
 │   ├── urls.py
@@ -64,155 +46,113 @@ mysite1/
 │   ├── forms.py
 │   ├── urls.py
 │   ├── tests.py
-│   ├── middleware.py
 │   ├── context_processors.py
 │   ├── management/
 │   │   └── commands/
-│   │       ├── seed_demo_data.py
-│   │       └── seed_demo_users.py
+│   │       ├── seed_demo_users.py
+│   │       └── seed_demo_data.py
 │   ├── migrations/
 │   ├── static/
-│   │   └── myapp1/
 │   └── templates/
-│       └── myapp1/
-├── volleyapp/
-└── volleysite/
+├── Dockerfile
+└── entrypoint.sh
 ```
 
-### Notes on the apps
+## Running the Project Locally
 
-- `myapp1` is the active app used by the current platform.
-- `volleyapp` exists in the repository, but it is not the main working app for the current project flow.
-- `volleysite/` also exists in the repository, but the active Django settings currently used by `manage.py` are:
-  - `mysite1.settings`
+All Django commands should be run from the folder that contains `manage.py`.
 
-## Requirements
-
-This project already includes a `requirements.txt` file:
-
-```txt
-asgiref==3.11.1
-Django==6.0.3
-sqlparse==0.5.5
-Pillow
-```
-
-## How to run locally
-
-This project’s `manage.py` file is in the repository folder:
-
-```text
-mysite1/manage.py
-```
-
-So after cloning the repo, make sure you run all Django commands from inside the `mysite1` folder.
-
-### Step 1. Clone the repository
+### 1. Clone the repository
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/haya-karanouh/VolleyMasters.git
 ```
 
-### Step 2. Open the project folder
-
-```bash
-cd <your-cloned-repo-folder>/mysite1
-```
-
-Example:
+### 2. Open the project folder
 
 ```bash
 cd VolleyMasters/mysite1
 ```
 
-### Step 3. Create a virtual environment
+### 3. Create a virtual environment
 
-On macOS/Linux:
+macOS / Linux:
 
 ```bash
 python3 -m venv .venv
 ```
 
-On Windows:
+Windows:
 
 ```bash
 python -m venv .venv
 ```
 
-### Step 4. Activate the virtual environment
+### 4. Activate the virtual environment
 
-On macOS/Linux:
+macOS / Linux:
 
 ```bash
 source .venv/bin/activate
 ```
 
-On Windows Command Prompt:
+Windows Command Prompt:
 
 ```bash
 .venv\Scripts\activate
 ```
 
-On Windows PowerShell:
+Windows PowerShell:
 
 ```powershell
 .venv\Scripts\Activate.ps1
 ```
 
-### Step 5. Install dependencies
+### 5. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### Step 6. Run database migrations
+### 6. Apply database migrations
 
 ```bash
 python manage.py migrate
 ```
 
-If you are actively developing models and need to create new migrations too:
+### 7. (Optional) Load sample accounts
 
-```bash
-python manage.py makemigrations
-python manage.py migrate
-```
-
-### Step 7. Create demo accounts or full demo data
-
-If you only want the four default demo login accounts, run:
+If sample login accounts are needed for evaluation, run:
 
 ```bash
 python manage.py seed_demo_users
 ```
 
-If you want a more complete demo environment with teams, players, bookings, announcements, attendance, games, payments, and demo avatars, run:
+If a fuller pre-populated dataset is preferred, run:
 
 ```bash
 python manage.py seed_demo_data
 ```
 
-To fully reset and recreate demo content:
+To recreate the full seeded dataset from scratch:
 
 ```bash
 python manage.py seed_demo_data --reset-demo
 ```
 
-### Step 8. (Optional) Create a superuser
-
-If you want your own Django admin-style account in addition to the seeded demo users:
+### 8. (Optional) Create a superuser
 
 ```bash
 python manage.py createsuperuser
 ```
 
-### Step 9. Start the Django development server
+### 9. Start the Django development server
 
 ```bash
 python manage.py runserver
 ```
 
-### Step 10. Open the website
+### 10. Open the website
 
 Local URL:
 
@@ -220,25 +160,9 @@ Local URL:
 http://127.0.0.1:8000/
 ```
 
-You can also try:
+## Sample Accounts
 
-```text
-http://localhost:8000/
-```
-
-## Demo accounts
-
-To create or refresh the default demo accounts, run:
-
-```bash
-python manage.py seed_demo_users
-```
-
-This command safely creates or updates the following users and resets their passwords to:
-
-```text
-DemoPass123!
-```
+If `python manage.py seed_demo_users` has been run, the following accounts are available:
 
 ### Admin
 
@@ -268,147 +192,68 @@ parent.hala.haddad@volleymasters.test
 DemoPass123!
 ```
 
-The command is idempotent, so it is safe to run multiple times.
-
-### Full demo data option
-
-If you want the demo accounts plus populated demo content, run:
-
-```bash
-python manage.py seed_demo_data
-```
-
-This creates:
-- teams
-- players
-- coaches
-- parents
-- bookings
-- announcements
-- attendance sessions
-- games
-- payments
-- demo avatars
-
-## Role notes for the demo
+## Role Access Summary
 
 ### Admin
 
-Admin users can:
-- approve pending users
-- assign roles
-- link users to players
-- create teams
-- create courts
-- manage court availability
-- access the payments admin dashboard
-- access coach-level operational tools
-
-Admin does not currently participate in chat by design.
+- approves pending users
+- assigns roles
+- manages teams and courts
+- accesses payment administration
+- can use coach-level operational tools
 
 ### Coach
 
-Coach users can:
-- manage bookings
-- create announcements
-- manage attendance
-- update player statistics
-- manage lineups in court visualization
-- create and manage games
-- use SmartTrain
-- review drill suggestions
+- manages bookings
+- manages attendance
+- creates announcements
+- edits lineups and player-related operational data
+- uses SmartTrain
 
 ### Player
 
-Player users can:
-- view their own dashboard statistics
-- read announcements
-- view practice schedule
-- access chat
-- view upcoming lineups through upcoming games
-
-Players cannot access coach/admin management tools.
+- views personal/team information
+- reads announcements
+- views schedules and lineups
+- uses chat where permitted
 
 ### Parent
 
-Parent users can:
-- view the linked player’s team context
-- access payments
-- read announcements
-- view upcoming lineups
-- use restricted direct chat with the appropriate coach
-
-Parents do not access team operations tools such as attendance, booking creation, or SmartTrain.
-
-## Authentication and approval flow
-
-- New signups are created with the `Pending` role.
-- Pending users are redirected to a waiting approval page after login.
-- An admin must assign a real role before the user can access the normal platform.
-
-## Common development commands
-
-Run the test suite:
-
-```bash
-python manage.py test
-```
-
-Run Django system checks:
-
-```bash
-python manage.py check
-```
-
-Open Django shell:
-
-```bash
-python manage.py shell
-```
+- views linked player context
+- reads announcements
+- accesses payments
+- uses restricted direct communication where permitted
 
 ## Troubleshooting
 
-### 1. `ModuleNotFoundError` or Django import errors
+### Dependencies fail to install
 
-Make sure your virtual environment is activated and dependencies are installed:
+Make sure the virtual environment is active before running:
 
 ```bash
-source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. `AttributeError` when running the server
+### `manage.py` commands do not work
 
-If you recently pulled changes, apply migrations and rerun checks:
+Confirm the terminal is inside:
+
+```text
+VolleyMasters/mysite1
+```
+
+That folder must contain `manage.py`.
+
+### The site starts, but pages fail because migrations are missing
+
+Run:
 
 ```bash
 python manage.py migrate
 python manage.py check
 ```
 
-### 3. `unable to open database file`
-
-Make sure you are running commands from the project root where `manage.py` lives:
-
-```bash
-cd mysite1
-python manage.py runserver
-```
-
-Also confirm that `db.sqlite3` exists and is writable.
-
-### 4. Images or profile pictures do not appear
-
-Make sure:
-- `MEDIA_URL` and `MEDIA_ROOT` are configured
-- the image exists under `media/profile_pictures/`
-- the user or linked profile actually has a stored picture
-
-### 5. A new user logs in but cannot access the app
-
-This is expected if the user is still `Pending`. An admin must approve and assign a real role.
-
-### 6. Demo users do not work
+### Sample accounts do not work
 
 Run:
 
@@ -416,70 +261,27 @@ Run:
 python manage.py seed_demo_users
 ```
 
-If you also want the full seeded environment:
+If a fully populated dataset is also needed:
 
 ```bash
 python manage.py seed_demo_data
 ```
 
-### 7. SmartTrain, Attendance, or Booking features are missing from the menu
+### Images or uploaded profile pictures do not appear
 
-This is usually role-based behavior, not a bug. Those features are intentionally restricted to Coach/Admin roles.
+Confirm that:
 
-### 8. Duplicate jersey numbers are rejected
+- `media/` exists
+- the relevant user profile has a stored image
+- Django is being run in local development mode with media serving enabled
 
-This is expected. Jersey numbers are unique per team in the active app.
+### New users cannot access the platform immediately
 
-## Demo/scope notes
+This is expected. New signups are created with a `Pending` role and require admin approval before full platform access is granted.
 
-Some features are intentionally simulated for demo scope rather than full production integrations:
+## Notes
 
-- SmartTrain uses structured recommendation logic instead of a real external AI API
-- AI booking suggestions are heuristic recommendations based on availability and timing
-- AI drill review is a simple generated drill workflow
-- Payments are simulated and do not use a real payment gateway
-- Chat is request/response based, not real-time WebSocket chat
+- The active application is `myapp1`.
+- The current local development database is SQLite (`db.sqlite3`).
+- The included seeding commands are safe for repeated use and are intended to simplify evaluation and local testing.
 
-This is a valid scope decision for an academic/demo project and still demonstrates the intended workflows clearly.
-
-## Future improvements
-
-- Real-time chat with WebSockets and Django Channels
-- Real payment gateway integration
-- More advanced SmartTrain analytics
-- Drag-and-drop lineup management
-- Better notifications center
-- File attachments in chat and announcements
-- Match statistics history and charts
-- More polished mobile responsiveness across all pages
-- Better separation of legacy and active app code in the repository
-
-## Docker
-
-The repository includes a `Dockerfile` and `entrypoint.sh`.
-
-Build:
-
-```bash
-docker build -t volleymasters .
-```
-
-Run:
-
-```bash
-docker run -p 8000:8000 volleymasters
-```
-
-The current entrypoint runs:
-- `python manage.py makemigrations`
-- `python manage.py migrate`
-- `python manage.py runserver 0.0.0.0:8000`
-
-## Final note
-
-For the current codebase, focus your development and demo work on:
-- `myapp1`
-- `mysite1/settings.py`
-- `mysite1/urls.py`
-
-These are the files and app structure that drive the current VolleyMasters platform.

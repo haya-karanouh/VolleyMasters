@@ -1,4 +1,4 @@
-from .models import Notification, UserProfile
+from .models import Announcement, AnnouncementRead, UserProfile
 
 def user_profile(request):
     profile = None
@@ -11,10 +11,13 @@ def user_profile(request):
             profile = None
         is_pending = isinstance(profile, UserProfile) and profile.role == 'Pending'
         if not is_pending:
-            unread_count = Notification.objects.filter(
-                user=request.user,
-                is_read=False,
-                related_announcement__isnull=False,
+            read_ids = AnnouncementRead.objects.filter(
+                user=request.user
+            ).values_list('announcement_id', flat=True)
+            unread_count = Announcement.objects.filter(
+                is_archived=False
+            ).exclude(
+                id__in=read_ids
             ).count()
 
     return {

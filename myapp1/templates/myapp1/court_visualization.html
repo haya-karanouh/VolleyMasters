@@ -7,48 +7,49 @@
     {% include 'myapp1/includes/app_topbar.html' %}
 
     <main class="inner-page-content">
-        <h1 class="players-page-title">Volleyball Court Layout</h1>
-
-        {% if selected_game %}
-        <p class="players-page-subtitle">
-            {{ selected_game.team_name }} vs {{ selected_game.opponent }} on {{ selected_game.match_date }}
-        </p>
-        {% else %}
-        <p class="players-page-subtitle">Choose a team and date to view the roster.</p>
-        {% endif %}
-
-        {% if profile.role == 'Player' or profile.role == 'Parent' %}
-<section class="content-card profile-summary-card">
-    <div class="profile-summary-wrap">
-        {% if profile.profile_picture %}
-        <img src="{{ profile.profile_picture.url }}" alt="Profile Picture" class="profile-summary-avatar">
-        {% else %}
-        <div class="profile-summary-avatar profile-summary-fallback">
-            {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
-        </div>
-        {% endif %}
-
-        <div class="profile-summary-text">
-            <h2 class="section-title" style="margin-bottom: 6px;">
-                {{ request.user.get_full_name|default:request.user.username }}
-            </h2>
-            <p class="players-page-subtitle" style="margin-bottom: 8px;">
-                {{ profile.role }}
-                {% if profile.linked_player %}
-                • {{ profile.linked_player.position }}
-                • {{ profile.linked_player.team_name }}
-                {% endif %}
+        <div class="lineup-header-block">
+            <h1 class="players-page-title">Volleyball Court Layout</h1>
+            {% if selected_game %}
+            <p class="players-page-subtitle">
+                {{ selected_game.team_name }} vs {{ selected_game.opponent }} on {{ selected_game.match_date }}
             </p>
-
-            {% if profile.bio %}
-            <p>{{ profile.bio }}</p>
             {% else %}
-            <p style="opacity: 0.8;">No bio added yet.</p>
+            <p class="players-page-subtitle">Choose a team and date to view the roster.</p>
             {% endif %}
         </div>
-    </div>
-</section>
-{% endif %}
+
+        {% if profile.role == 'Player' or profile.role == 'Parent' %}
+        <section class="content-card profile-summary-card">
+            <div class="profile-summary-wrap">
+                {% if profile.profile_picture %}
+                <img src="{{ profile.profile_picture.url }}" alt="Profile Picture" class="profile-summary-avatar">
+                {% else %}
+                <div class="profile-summary-avatar profile-summary-fallback">
+                    {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
+                </div>
+                {% endif %}
+
+                <div class="profile-summary-text">
+                    <h2 class="section-title" style="margin-bottom: 6px;">
+                        {{ request.user.get_full_name|default:request.user.username }}
+                    </h2>
+                    <p class="players-page-subtitle" style="margin-bottom: 8px;">
+                        {{ profile.role }}
+                        {% if profile.linked_player %}
+                        • {{ profile.linked_player.position }}
+                        • {{ profile.linked_player.team_name }}
+                        {% endif %}
+                    </p>
+
+                    {% if profile.bio %}
+                    <p>{{ profile.bio }}</p>
+                    {% else %}
+                    <p style="opacity: 0.8;">No bio added yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+        {% endif %}
 
         <form method="get" class="dashboard-filters">
             <select name="team" class="role-select" onchange="this.form.submit()">
@@ -64,106 +65,209 @@
                 </option>
                 {% endfor %}
             </select>
+
         </form>
 
         {% if selected_game %}
-        {% if can_manage_lineup and not demo_mode %}
+        <section class="content-card lineup-mode-card">
+            <div class="lineup-mode-copy">
+                <h2 class="section-title">{% if edit_mode %}Edit Lineup Mode{% else %}Lineup Overview{% endif %}</h2>
+                <p class="players-page-subtitle">
+                    {% if can_manage_lineup and edit_mode %}
+                    Drag jersey tokens between the court and bench. Dropping onto an occupied spot swaps the two players.
+                    {% elif can_manage_lineup %}
+                    Open edit mode to drag starters directly onto the court and save the lineup.
+                    {% else %}
+                    View the saved lineup for this match in a visual court layout.
+                    {% endif %}
+                </p>
+            </div>
+            {% if can_manage_lineup and not demo_mode %}
+            <div class="lineup-mode-actions">
+                {% if edit_mode %}
+                <a href="{% url 'court_visualization' %}?game={{ selected_game.id }}" class="vm-btn-outline">Exit Edit Mode</a>
+                {% else %}
+                <a href="{% url 'court_visualization' %}?game={{ selected_game.id }}&edit=1" class="vm-btn-outline">Edit Lineup</a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </section>
+
+        {% if can_manage_lineup and edit_mode and not demo_mode %}
         <form method="post" class="court-editor-form">
             {% csrf_token %}
             <input type="hidden" name="game_id" value="{{ selected_game.id }}">
-        {% endif %}
-        <div class="court-layout">
-            <section class="team-column">
-                <div class="section-title-row">
-                    <h2 class="section-title">Full Roster</h2>
-                </div>
+            {% for entry in lineup_entries %}
+            <input type="hidden" name="position_{{ entry.id }}" value="{{ entry.assigned_position }}">
+            {% endfor %}
 
-                <div class="lineup-list">
-                    {% for entry in lineup_entries %}
-                    <div
-                        class="lineup-card"
-                        data-lineup-card
-                        data-entry-id="{{ entry.id }}"
-                        data-jersey="{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:'-' }}"
-                        data-name="{{ entry.player.name }}"
-                    >
-                        <span class="lineup-num">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
-                        <div style="flex: 1;">
-                            <strong>{{ entry.player.name }}</strong>
-                            <p>{{ entry.player.position }}</p>
+            <div class="lineup-builder-layout">
+                <aside class="content-card lineup-builder-panel">
+                    <div class="section-title-row">
+                        <h2 class="section-title">Opponent Starting Six</h2>
+                    </div>
+                    <p class="builder-section-copy">Reference view of the opposing lineup for this match.</p>
 
-                            {% if can_manage_lineup and not demo_mode %}
-                            <input type="hidden" name="formation_x_{{ entry.id }}" value="{{ entry.formation_x }}">
-                            <input type="hidden" name="formation_y_{{ entry.id }}" value="{{ entry.formation_y }}">
-                            <input type="hidden" name="order_{{ entry.id }}" value="{{ entry.display_order }}" data-order-input>
-                            <div style="display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap;">
-                                <select name="position_{{ entry.id }}" class="vm-input lineup-position-select" style="min-width: 170px;" data-position-select>
-                                    <option value="Setter" {% if entry.assigned_position == "Setter" %}selected{% endif %}>Setter</option>
-                                    <option value="Outside Hitter" {% if entry.assigned_position == "Outside Hitter" %}selected{% endif %}>Outside Hitter</option>
-                                    <option value="Middle Blocker" {% if entry.assigned_position == "Middle Blocker" %}selected{% endif %}>Middle Blocker</option>
-                                    <option value="Opposite" {% if entry.assigned_position == "Opposite" %}selected{% endif %}>Opposite</option>
-                                    <option value="Libero" {% if entry.assigned_position == "Libero" %}selected{% endif %}>Libero</option>
-                                    <option value="Defensive Specialist" {% if entry.assigned_position == "Defensive Specialist" %}selected{% endif %}>Defensive Specialist</option>
-                                </select>
+                    <div class="lineup-list compact-opponent-list">
+                        {% for entry in opponent_entries|slice:":6" %}
+                        <div class="lineup-card lineup-card-compact">
+                            <span class="lineup-num">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                            <div>
+                                <strong>{{ entry.player.name }}</strong>
+                                <p>{{ entry.assigned_position }}</p>
                             </div>
-                            {% else %}
-                            <p>{{ entry.assigned_position|default:entry.player.position }}</p>
-                            {% endif %}
+                        </div>
+                        {% empty %}
+                        <div class="empty-state-card compact-empty-state">
+                            <p>No opponent lineup available yet.</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="lineup-subpanel">
+                        <div class="section-title-row">
+                            <h3 class="section-title section-title-small">Opponent Bench</h3>
+                        </div>
+                        <div class="lineup-list compact-opponent-list">
+                            {% for entry in opponent_entries|slice:"6:" %}
+                            <div class="lineup-card lineup-card-compact">
+                                <span class="lineup-num">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                                <div>
+                                    <strong>{{ entry.player.name }}</strong>
+                                    <p>{{ entry.assigned_position }}</p>
+                                </div>
+                            </div>
+                            {% empty %}
+                            <div class="empty-state-card compact-empty-state">
+                                <p>No bench players for the opponent demo lineup.</p>
+                            </div>
+                            {% endfor %}
                         </div>
                     </div>
-                    {% endfor %}
-                </div>
-            </section>
+                </aside>
 
-            <section class="court-visual-box">
+                <section class="content-card court-builder-panel">
+                    <div class="section-title-row">
+                        <h2 class="section-title">Lineup Builder</h2>
+                    </div>
+                    <p class="builder-section-copy">Drop six players into the standard court zones. Each drop snaps cleanly into place.</p>
+
+                    <div class="modern-court-board is-editable-court">
+                        <div class="court-stage">
+                            <div class="court-floor">
+                                <div class="court-floor-inner"></div>
+                                <div class="court-half court-half-top"></div>
+                                <div class="court-half court-half-bottom"></div>
+                                <div class="court-three-meter-line court-three-meter-line-top"></div>
+                                <div class="court-three-meter-line court-three-meter-line-bottom"></div>
+                                <div class="court-center-line"></div>
+                                <div class="court-net">
+                                    <span class="court-net-post court-net-post-left"></span>
+                                    <span class="court-net-post court-net-post-right"></span>
+                                </div>
+
+                                <div class="court-team-label court-team-label-top">{{ selected_game.team_name }}</div>
+                                <div class="court-team-label court-team-label-bottom">{{ selected_game.opponent }}</div>
+
+                                {% for slot in team_slots %}
+                                <div class="lineup-dropzone court-slot court-slot-team" data-order="{{ slot.display_order }}" style="left: {{ slot.formation_x }}%; top: {{ slot.formation_y }}%;">
+                                    {% if slot.has_player %}
+                                    <div class="lineup-token court-token team-court-token" draggable="true" data-entry-id="{{ slot.entry.id }}">
+                                        <input type="hidden" name="order_{{ slot.entry.id }}" value="{{ slot.display_order }}" data-order-input>
+                                        <div class="jersey-token">
+                                            <span class="jersey-token-number">{{ slot.entry.jersey_snapshot|default:slot.entry.player.jersey_number|default:"-" }}</span>
+                                        </div>
+                                        <div class="lineup-token-meta">
+                                            <strong>{{ slot.entry.player.name }}</strong>
+                                            <span>{{ slot.entry.assigned_position }}</span>
+                                        </div>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                {% endfor %}
+
+                                {% for slot in opponent_slots %}
+                                <div class="court-slot court-slot-opponent" style="left: {{ slot.formation_x }}%; top: {{ slot.formation_y }}%;">
+                                    {% if slot.has_player %}
+                                    <div class="lineup-token court-token opponent-court-token is-static-token">
+                                        <div class="jersey-token">
+                                            <span class="jersey-token-number">{{ slot.entry.jersey_snapshot|default:slot.entry.player.jersey_number|default:"-" }}</span>
+                                        </div>
+                                        <div class="lineup-token-meta">
+                                            <strong>{{ slot.entry.player.name }}</strong>
+                                            <span>{{ slot.entry.assigned_position }}</span>
+                                        </div>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="players-add-wrap lineup-builder-actions">
+                        <button type="submit" class="vm-btn-outline">Save Lineup</button>
+                        <a href="{% url 'court_visualization' %}?game={{ selected_game.id }}" class="vm-btn-outline secondary-inline-btn">Cancel</a>
+                    </div>
+                </section>
+
+                <aside class="content-card lineup-builder-panel">
+                    <div class="section-title-row">
+                        <h2 class="section-title">Starting Six</h2>
+                    </div>
+                    <p class="builder-section-copy">Your active lineup. Drag a player from the bench onto any court spot to swap them in.</p>
+
+                    <div class="lineup-list compact-opponent-list">
+                        {% for entry in active_starters %}
+                        <div class="lineup-card lineup-card-compact">
+                            <span class="lineup-num">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                            <div>
+                                <strong>{{ entry.player.name }}</strong>
+                                <p>{{ entry.assigned_position }}</p>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="lineup-subpanel">
+                        <div class="section-title-row">
+                            <h3 class="section-title section-title-small">Bench & Unassigned</h3>
+                        </div>
+                        <p class="builder-section-copy">Drop a bench player onto the court to replace a starter, or drag a starter back here.</p>
+
+                        <div class="bench-dropzone-list">
+                            {% for entry in bench_entries %}
+                            <div class="lineup-dropzone bench-slot" data-order="{{ entry.display_order }}">
+                                <div class="lineup-token bench-token" draggable="true" data-entry-id="{{ entry.id }}">
+                                    <input type="hidden" name="order_{{ entry.id }}" value="{{ entry.display_order }}" data-order-input>
+                                    <div class="jersey-token">
+                                        <span class="jersey-token-number">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                                    </div>
+                                    <div class="lineup-token-meta">
+                                        <strong>{{ entry.player.name }}</strong>
+                                        <span>{{ entry.assigned_position }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            {% empty %}
+                            <div class="empty-state-card compact-empty-state">
+                                <p>No substitutes available for this game yet.</p>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </form>
+        {% else %}
+        <div class="lineup-builder-layout read-only-lineup-layout">
+            <aside class="content-card lineup-builder-panel">
                 <div class="section-title-row">
-                    <h2 class="section-title">Formation Board</h2>
-                    {% if can_manage_lineup and not demo_mode %}
-                    <span class="players-page-subtitle" style="margin: 0;">Changing a starter's position updates the court preview below.</span>
-                    {% endif %}
+                    <h2 class="section-title">Opponent Starting Six</h2>
                 </div>
-
-                <div class="court-surface">
-                    <div class="court-label top-label">{{ selected_game.team_name }}</div>
-                    <div class="court-attack-line"></div>
-                    <div class="court-middle-line"></div>
-                    <div class="court-attack-line court-attack-line-bottom"></div>
-                    <div class="court-label bottom-label">{{ selected_game.opponent }}</div>
-
-                    {% for slot in team_slots %}
-                    <span
-                        class="court-player-dot starter-player-dot {% if not slot.has_player %}empty-court-slot{% endif %}"
-                        data-team-slot="{{ slot.display_order }}"
-                        {% if slot.has_player %}data-entry-id="{{ slot.entry.id }}"{% endif %}
-                        style="left: {{ slot.formation_x }}%; top: {{ slot.formation_y }}%;"
-                        {% if slot.has_player %}aria-label="{{ slot.entry.player.name }} on court"{% endif %}
-                    >
-                        <span>{% if slot.has_player %}{{ slot.entry.jersey_snapshot|default:slot.entry.player.jersey_number|default:"-" }}{% endif %}</span>
-                    </span>
-                    {% endfor %}
-
-                    {% for slot in opponent_slots %}
-                    <span
-                        class="court-player-dot opponent-player-dot {% if not slot.has_player %}empty-court-slot{% endif %}"
-                        style="left: {{ slot.formation_x }}%; top: {{ slot.formation_y }}%;"
-                    >
-                        <span>{% if slot.has_player %}{{ slot.entry.jersey_snapshot|default:slot.entry.player.jersey_number|default:"-" }}{% endif %}</span>
-                    </span>
-                    {% endfor %}
-                </div>
-
-                {% if can_manage_lineup and not demo_mode %}
-                <div class="players-add-wrap">
-                    <button type="submit" class="vm-btn-outline">Save Lineup Layout</button>
-                </div>
-                {% endif %}
-            </section>
-
-            <section class="team-column">
-                <h2 class="section-title">Opponent Side</h2>
-                <div class="lineup-list">
-                    {% for entry in opponent_entries %}
-                    <div class="lineup-card">
+                <div class="lineup-list compact-opponent-list">
+                    {% for entry in opponent_entries|slice:":6" %}
+                    <div class="lineup-card lineup-card-compact">
                         <span class="lineup-num">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
                         <div>
                             <strong>{{ entry.player.name }}</strong>
@@ -171,15 +275,134 @@
                         </div>
                     </div>
                     {% empty %}
-                    <div class="empty-state-card">
+                    <div class="empty-state-card compact-empty-state">
                         <p>No opponent lineup available yet.</p>
                     </div>
                     {% endfor %}
                 </div>
+
+                <div class="lineup-subpanel">
+                    <div class="section-title-row">
+                        <h3 class="section-title section-title-small">Opponent Bench</h3>
+                    </div>
+                    <div class="lineup-list compact-opponent-list">
+                        {% for entry in opponent_entries|slice:"6:" %}
+                        <div class="lineup-card lineup-card-compact">
+                            <span class="lineup-num">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                            <div>
+                                <strong>{{ entry.player.name }}</strong>
+                                <p>{{ entry.assigned_position }}</p>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="empty-state-card compact-empty-state">
+                            <p>No bench players for the opponent demo lineup.</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </aside>
+
+            <section class="content-card court-builder-panel">
+                <div class="section-title-row">
+                    <h2 class="section-title">Court View</h2>
+                </div>
+
+                <div class="modern-court-board">
+                    <div class="court-stage">
+                        <div class="court-floor">
+                            <div class="court-floor-inner"></div>
+                            <div class="court-half court-half-top"></div>
+                            <div class="court-half court-half-bottom"></div>
+                            <div class="court-three-meter-line court-three-meter-line-top"></div>
+                            <div class="court-three-meter-line court-three-meter-line-bottom"></div>
+                            <div class="court-center-line"></div>
+                            <div class="court-net">
+                                <span class="court-net-post court-net-post-left"></span>
+                                <span class="court-net-post court-net-post-right"></span>
+                            </div>
+
+                            <div class="court-team-label court-team-label-top">{{ selected_game.team_name }}</div>
+                            <div class="court-team-label court-team-label-bottom">{{ selected_game.opponent }}</div>
+
+                            {% for slot in team_slots %}
+                            <div class="court-slot court-slot-team" style="left: {{ slot.formation_x }}%; top: {{ slot.formation_y }}%;">
+                                {% if slot.has_player %}
+                                <div class="lineup-token court-token team-court-token is-static-token">
+                                    <div class="jersey-token">
+                                        <span class="jersey-token-number">{{ slot.entry.jersey_snapshot|default:slot.entry.player.jersey_number|default:"-" }}</span>
+                                    </div>
+                                    <div class="lineup-token-meta">
+                                        <strong>{{ slot.entry.player.name }}</strong>
+                                        <span>{{ slot.entry.assigned_position }}</span>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+
+                            {% for slot in opponent_slots %}
+                            <div class="court-slot court-slot-opponent" style="left: {{ slot.formation_x }}%; top: {{ slot.formation_y }}%;">
+                                {% if slot.has_player %}
+                                <div class="lineup-token court-token opponent-court-token is-static-token">
+                                    <div class="jersey-token">
+                                        <span class="jersey-token-number">{{ slot.entry.jersey_snapshot|default:slot.entry.player.jersey_number|default:"-" }}</span>
+                                    </div>
+                                    <div class="lineup-token-meta">
+                                        <strong>{{ slot.entry.player.name }}</strong>
+                                        <span>{{ slot.entry.assigned_position }}</span>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
             </section>
+
+            <aside class="content-card lineup-builder-panel">
+                <div class="section-title-row">
+                    <h2 class="section-title">Starting Six</h2>
+                </div>
+                <div class="lineup-list compact-opponent-list">
+                    {% for entry in active_starters %}
+                    <div class="lineup-card lineup-card-compact">
+                        <span class="lineup-num">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                        <div>
+                            <strong>{{ entry.player.name }}</strong>
+                            <p>{{ entry.assigned_position }}</p>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="empty-state-card compact-empty-state">
+                        <p>No lineup data available.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="lineup-subpanel">
+                    <div class="section-title-row">
+                        <h3 class="section-title section-title-small">Bench</h3>
+                    </div>
+                    <div class="lineup-list compact-opponent-list">
+                        {% for entry in bench_entries %}
+                        <div class="lineup-card lineup-card-compact">
+                            <span class="lineup-num">{{ entry.jersey_snapshot|default:entry.player.jersey_number|default:"-" }}</span>
+                            <div>
+                                <strong>{{ entry.player.name }}</strong>
+                                <p>{{ entry.assigned_position }}</p>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="empty-state-card compact-empty-state">
+                            <p>No bench players for this lineup.</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </aside>
         </div>
-        {% if can_manage_lineup and not demo_mode %}
-        </form>
         {% endif %}
         {% else %}
         <div class="empty-state-card">
@@ -194,108 +417,83 @@
 
 {% block scripts %}
 {% include 'myapp1/includes/menu_script.html' %}
-{% if can_manage_lineup and not demo_mode %}
+{% if can_manage_lineup and edit_mode and not demo_mode %}
 <script>
     (function () {
-        const lineupCards = Array.from(document.querySelectorAll('[data-lineup-card]'));
-        const teamSlots = Array.from(document.querySelectorAll('[data-team-slot]'));
+        const dropzones = Array.from(document.querySelectorAll('.lineup-dropzone'));
+        const tokens = Array.from(document.querySelectorAll('.lineup-token[draggable="true"]'));
+        let draggedToken = null;
 
-        if (!lineupCards.length || !teamSlots.length) {
-            return;
+        function updateOrderInputs() {
+            document.querySelectorAll('.lineup-token').forEach((token) => {
+                const orderInput = token.querySelector('[data-order-input]');
+                const parentZone = token.closest('.lineup-dropzone');
+                if (orderInput && parentZone) {
+                    orderInput.value = parentZone.dataset.order;
+                }
+            });
         }
 
-        const positionPriority = {
-            'Setter': 1,
-            'Libero': 2,
-            'Outside Hitter': 3,
-            'Middle Blocker': 4,
-            'Opposite': 5,
-            'Defensive Specialist': 6,
-        };
+        function clearDragState() {
+            dropzones.forEach((zone) => zone.classList.remove('is-drop-target'));
+            tokens.forEach((token) => token.classList.remove('is-dragging-token'));
+        }
 
-        const slotCoordinates = {
-            1: { x: 20, y: 18 },
-            2: { x: 50, y: 18 },
-            3: { x: 80, y: 18 },
-            4: { x: 20, y: 40 },
-            5: { x: 50, y: 40 },
-            6: { x: 80, y: 40 },
-        };
-
-        const getOrderInput = (card) => card.querySelector('[data-order-input]');
-        const getPositionSelect = (card) => card.querySelector('[data-position-select]');
-
-        const starterCards = () => lineupCards.filter((card) => Number(getOrderInput(card)?.value || 99) <= 6);
-
-        const sortStarterCards = () => {
-            return starterCards().sort((cardA, cardB) => {
-                const positionA = getPositionSelect(cardA)?.value || '';
-                const positionB = getPositionSelect(cardB)?.value || '';
-                const priorityA = positionPriority[positionA] || 99;
-                const priorityB = positionPriority[positionB] || 99;
-
-                if (priorityA !== priorityB) {
-                    return priorityA - priorityB;
-                }
-
-                const currentOrderA = Number(getOrderInput(cardA)?.value || 99);
-                const currentOrderB = Number(getOrderInput(cardB)?.value || 99);
-                if (currentOrderA !== currentOrderB) {
-                    return currentOrderA - currentOrderB;
-                }
-
-                return (cardA.dataset.name || '').localeCompare(cardB.dataset.name || '');
-            });
-        };
-
-        const syncCourtPreview = () => {
-            const sortedStarters = sortStarterCards();
-
-            sortedStarters.forEach((card, index) => {
-                const slotNumber = index + 1;
-                const orderInput = getOrderInput(card);
-                const xInput = document.querySelector(`input[name="formation_x_${card.dataset.entryId}"]`);
-                const yInput = document.querySelector(`input[name="formation_y_${card.dataset.entryId}"]`);
-                const slotPosition = slotCoordinates[slotNumber];
-
-                if (orderInput) {
-                    orderInput.value = slotNumber;
-                }
-                if (xInput && slotPosition) {
-                    xInput.value = slotPosition.x;
-                }
-                if (yInput && slotPosition) {
-                    yInput.value = slotPosition.y;
-                }
+        tokens.forEach((token) => {
+            token.addEventListener('dragstart', (event) => {
+                draggedToken = token;
+                token.classList.add('is-dragging-token');
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', token.dataset.entryId || '');
             });
 
-            teamSlots.forEach((slot) => {
-                const slotNumber = Number(slot.dataset.teamSlot);
-                const assignedCard = sortedStarters[slotNumber - 1];
-                const label = slot.querySelector('span');
-
-                if (assignedCard && label) {
-                    slot.dataset.entryId = assignedCard.dataset.entryId;
-                    slot.setAttribute('aria-label', `${assignedCard.dataset.name} on court`);
-                    label.textContent = assignedCard.dataset.jersey || '-';
-                    slot.classList.remove('empty-court-slot');
-                } else if (label) {
-                    slot.removeAttribute('data-entry-id');
-                    slot.removeAttribute('aria-label');
-                    label.textContent = '';
-                    slot.classList.add('empty-court-slot');
-                }
+            token.addEventListener('dragend', () => {
+                draggedToken = null;
+                clearDragState();
             });
-        };
-
-        lineupCards.forEach((card) => {
-            const positionSelect = getPositionSelect(card);
-            if (positionSelect) {
-                positionSelect.addEventListener('change', syncCourtPreview);
-            }
         });
 
-        syncCourtPreview();
+        dropzones.forEach((zone) => {
+            zone.addEventListener('dragover', (event) => {
+                if (!draggedToken) {
+                    return;
+                }
+                event.preventDefault();
+                zone.classList.add('is-drop-target');
+                event.dataTransfer.dropEffect = 'move';
+            });
+
+            zone.addEventListener('dragleave', () => {
+                zone.classList.remove('is-drop-target');
+            });
+
+            zone.addEventListener('drop', (event) => {
+                if (!draggedToken) {
+                    return;
+                }
+                event.preventDefault();
+
+                const sourceZone = draggedToken.closest('.lineup-dropzone');
+                const targetZone = zone;
+
+                if (!sourceZone || sourceZone === targetZone) {
+                    clearDragState();
+                    return;
+                }
+
+                const targetToken = targetZone.querySelector('.lineup-token');
+
+                if (targetToken) {
+                    sourceZone.appendChild(targetToken);
+                }
+
+                targetZone.appendChild(draggedToken);
+                updateOrderInputs();
+                clearDragState();
+            });
+        });
+
+        updateOrderInputs();
     }());
 </script>
 {% endif %}
