@@ -24,12 +24,12 @@
         <section class="content-card booking-calendar-card">
             <div class="booking-calendar-topbar">
                 <div class="booking-calendar-week-nav">
-                    <a href="?week_start={{ booking_calendar.previous_week }}" class="calendar-nav-btn" aria-label="Previous week">‹</a>
+                    <a href="?week_start={{ booking_calendar.previous_week }}" class="calendar-nav-btn">‹</a>
                     <div class="booking-calendar-week-copy">
                         <h2 class="section-title">{{ booking_calendar.week_label }}</h2>
                         <p>{{ booking_calendar.week_start|date:"M j" }} - {{ booking_calendar.week_end|date:"M j, Y" }}</p>
                     </div>
-                    <a href="?week_start={{ booking_calendar.next_week }}" class="calendar-nav-btn" aria-label="Next week">›</a>
+                    <a href="?week_start={{ booking_calendar.next_week }}" class="calendar-nav-btn">›</a>
                 </div>
 
                 <div class="booking-calendar-legend">
@@ -45,6 +45,7 @@
             <div class="weekly-calendar-shell">
                 <div class="weekly-calendar-grid">
                     <div class="weekly-calendar-corner"></div>
+
                     {% for day in booking_calendar.days %}
                     <div class="weekly-calendar-day-header">
                         <span>{{ day.weekday }}</span>
@@ -52,23 +53,18 @@
                     </div>
                     {% endfor %}
 
-                    <div class="weekly-calendar-time-column" style="height: {{ booking_calendar.column_height }}px;">
+                    <div class="weekly-calendar-time-column" data-height="{{ booking_calendar.column_height }}">
                         {% for time_label in booking_calendar.time_labels %}
-                        <div class="weekly-calendar-time-label" style="top: {{ time_label.offset }}px;">
+                        <div class="weekly-calendar-time-label" data-top="{{ time_label.offset }}">
                             {{ time_label.label }}
                         </div>
                         {% endfor %}
                     </div>
 
                     {% for day in booking_calendar.days %}
-                    <div
-                        class="weekly-calendar-day-column"
-                        data-calendar-day
-                        data-date="{{ day.iso }}"
-                        style="height: {{ booking_calendar.column_height }}px;"
-                    >
+                    <div class="weekly-calendar-day-column" data-calendar-day data-date="{{ day.iso }}" data-height="{{ booking_calendar.column_height }}">
                         {% for line in booking_calendar.hour_lines %}
-                        <div class="weekly-calendar-hour-line" style="top: {{ line.offset }}px;"></div>
+                        <div class="weekly-calendar-hour-line" data-top="{{ line.offset }}"></div>
                         {% endfor %}
 
                         {% if can_create_booking %}
@@ -76,25 +72,48 @@
                         {% endif %}
 
                         {% for event in day.events %}
-                            {% if event.can_manage %}
-                            <a
-                                href="{% url 'edit_booking' event.id %}"
-                                class="calendar-booking-block calendar-booking-{{ event.color_key }}"
-                                style="top: {{ event.top_offset }}px; height: {{ event.height }}px;"
-                                title="{{ event.title }} | {{ event.team_name }} | {{ event.court }} | {{ event.time_label }} | Coach: {{ event.coach_label }}"
-                            >
-                                <strong>{{ event.title }}</strong>
-                                <span>{{ event.team_name }}</span>
-                            </a>
+                            {% if event.color_key == 'practice' %}
+                                {% if event.can_manage %}
+                                <a href="{% url 'edit_booking' event.id %}" class="calendar-booking-block calendar-booking-practice" data-top="{{ event.top_offset }}" data-height="{{ event.height }}" style="background:#5E89E5 !important; color:#ffffff !important;">
+                                    <strong>{{ event.title }}</strong>
+                                    <span>{{ event.team_name }}</span>
+                                    <span>{{ event.time_label }}</span>
+                                </a>
+                                {% else %}
+                                <div class="calendar-booking-block calendar-booking-practice" data-top="{{ event.top_offset }}" data-height="{{ event.height }}" style="background:#5E89E5 !important; color:#ffffff !important;">
+                                    <strong>{{ event.title }}</strong>
+                                    <span>{{ event.team_name }}</span>
+                                    <span>{{ event.time_label }}</span>
+                                </div>
+                                {% endif %}
+                            {% elif event.color_key == 'training' %}
+                                {% if event.can_manage %}
+                                <a href="{% url 'edit_booking' event.id %}" class="calendar-booking-block calendar-booking-training" data-top="{{ event.top_offset }}" data-height="{{ event.height }}" style="background:#63C165 !important; color:#173D7A !important;">
+                                    <strong>{{ event.title }}</strong>
+                                    <span>{{ event.team_name }}</span>
+                                    <span>{{ event.time_label }}</span>
+                                </a>
+                                {% else %}
+                                <div class="calendar-booking-block calendar-booking-training" data-top="{{ event.top_offset }}" data-height="{{ event.height }}" style="background:#63C165 !important; color:#173D7A !important;">
+                                    <strong>{{ event.title }}</strong>
+                                    <span>{{ event.team_name }}</span>
+                                    <span>{{ event.time_label }}</span>
+                                </div>
+                                {% endif %}
                             {% else %}
-                            <div
-                                class="calendar-booking-block calendar-booking-{{ event.color_key }}"
-                                style="top: {{ event.top_offset }}px; height: {{ event.height }}px;"
-                                title="{{ event.title }} | {{ event.team_name }} | {{ event.court }} | {{ event.time_label }} | Coach: {{ event.coach_label }}"
-                            >
-                                <strong>{{ event.title }}</strong>
-                                <span>{{ event.team_name }}</span>
-                            </div>
+                                {% if event.can_manage %}
+                                <a href="{% url 'edit_booking' event.id %}" class="calendar-booking-block calendar-booking-main" data-top="{{ event.top_offset }}" data-height="{{ event.height }}" style="background:#F7D84A !important; color:#173D7A !important;">
+                                    <strong>{{ event.title }}</strong>
+                                    <span>{{ event.team_name }}</span>
+                                    <span>{{ event.time_label }}</span>
+                                </a>
+                                {% else %}
+                                <div class="calendar-booking-block calendar-booking-main" data-top="{{ event.top_offset }}" data-height="{{ event.height }}" style="background:#F7D84A !important; color:#173D7A !important;">
+                                    <strong>{{ event.title }}</strong>
+                                    <span>{{ event.team_name }}</span>
+                                    <span>{{ event.time_label }}</span>
+                                </div>
+                                {% endif %}
                             {% endif %}
                         {% endfor %}
                     </div>
@@ -121,16 +140,14 @@
                 <input type="hidden" name="calendar_week_start" value="{{ booking_calendar.week_start|date:'Y-m-d' }}">
 
                 {% if booking_conflict_warning %}
-                <div class="booking-conflict-warning" role="alert" aria-live="assertive">
+                <div class="booking-conflict-warning">
                     <strong>Booking conflict detected.</strong>
                     <span>{{ booking_conflict_warning }}</span>
                 </div>
                 {% endif %}
 
                 {% if form.non_field_errors %}
-                <div class="form-errors">
-                    {{ form.non_field_errors }}
-                </div>
+                <div class="form-errors">{{ form.non_field_errors }}</div>
                 {% endif %}
 
                 <div class="form-group">
@@ -183,14 +200,30 @@
 
 {% block scripts %}
 {% include 'myapp1/includes/menu_script.html' %}
+<script>
+    document.querySelectorAll('[data-height]').forEach((el) => {
+        el.style.height = `${el.dataset.height}px`;
+    });
+
+    document.querySelectorAll('[data-top]').forEach((el) => {
+        el.style.top = `${el.dataset.top}px`;
+    });
+
+    document.querySelectorAll('.calendar-booking-block').forEach((el) => {
+        el.style.height = `${el.dataset.height}px`;
+        el.style.position = 'absolute';
+        el.style.left = '8px';
+        el.style.right = '8px';
+        el.style.zIndex = '9999';
+        el.style.display = 'flex';
+        el.style.opacity = '1';
+    });
+</script>
+
 {% if can_create_booking %}
 <script>
     (function () {
         const dayColumns = Array.from(document.querySelectorAll('[data-calendar-day]'));
-        if (!dayColumns.length) {
-            return;
-        }
-
         const formCard = document.getElementById('booking-form-card');
         const dateInput = document.getElementById('{{ form.date.id_for_label }}');
         const startInput = document.getElementById('{{ form.start_time.id_for_label }}');
@@ -204,9 +237,7 @@
 
         dayColumns.forEach((column) => {
             column.addEventListener('click', (event) => {
-                if (event.target.closest('.calendar-booking-block')) {
-                    return;
-                }
+                if (event.target.closest('.calendar-booking-block')) return;
 
                 const rect = column.getBoundingClientRect();
                 const y = event.clientY - rect.top;
@@ -214,21 +245,11 @@
                 const selectedHour = startHour + hourIndex;
                 const nextHour = Math.min(endHour, selectedHour + 1);
 
-                if (dateInput) {
-                    dateInput.value = column.dataset.date;
-                }
-                if (startInput) {
-                    startInput.value = formatHour(selectedHour);
-                }
-                if (endInput) {
-                    endInput.value = formatHour(nextHour);
-                }
-                if (selectedSlotLabel) {
-                    selectedSlotLabel.textContent = `${column.dataset.date} | ${formatHour(selectedHour)} - ${formatHour(nextHour)}`;
-                }
-                if (formCard) {
-                    formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
+                if (dateInput) dateInput.value = column.dataset.date;
+                if (startInput) startInput.value = formatHour(selectedHour);
+                if (endInput) endInput.value = formatHour(nextHour);
+                if (selectedSlotLabel) selectedSlotLabel.textContent = `${column.dataset.date} | ${formatHour(selectedHour)} - ${formatHour(nextHour)}`;
+                if (formCard) formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
             });
         });
     }());

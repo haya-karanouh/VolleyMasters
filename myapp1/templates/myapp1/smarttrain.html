@@ -39,6 +39,38 @@
             </p>
         </section>
 
+        <section class="content-card">
+            <div class="section-title-row">
+                <div>
+                    <h2 class="section-title">Manual Drill Editing</h2>
+                    <p class="players-page-subtitle" style="margin-bottom: 0;">Create a drill, then edit it manually whenever the coach needs to adjust the plan.</p>
+                </div>
+                <a href="{% url 'ai_drill_review' %}" class="vm-btn-outline auth-btn" style="width: auto; min-width: 220px; margin-top: 0;">Create / Review Drill</a>
+            </div>
+
+            {% if saved_drills %}
+            <div class="session-list" style="margin-top: 18px;">
+                {% for drill in saved_drills %}
+                <div class="session-item booking-item">
+                    <div>
+                        <strong>{{ drill.title }}</strong>
+                        <p>{{ drill.description|truncatechars:140 }}</p>
+                        <p>
+                            {% if drill.is_ai_generated %}AI-generated drill{% else %}Manual drill{% endif %}
+                            • Last updated {{ drill.updated_at|date:"M d, Y H:i" }}
+                        </p>
+                    </div>
+                    <a href="{% url 'edit_drill' drill.id %}" class="small-outline-btn">Edit Drill</a>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state-card" style="margin-top: 18px;">
+                <p>No drills saved yet. Click “Create / Review Drill” to save a drill, then it will appear here with an Edit button.</p>
+            </div>
+            {% endif %}
+        </section>
+
         <section class="content-card smarttrain-plan-card">
             <div class="section-title-row">
                 <h2 class="section-title">Training Plan UI</h2>

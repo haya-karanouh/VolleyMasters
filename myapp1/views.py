@@ -20,9 +20,11 @@ from .models import (
     AdminActivityLog,
     Announcement,
     AnnouncementRead,
+    AnnouncementReply,
     AttendanceRecord,
     AttendanceSession,
     Court,
+    Drill,
     Game,
     GameLineup,
     MatchStatistics,
@@ -322,6 +324,13 @@ def get_or_create_attendance_session_for_team_date(user, team_name, selected_dat
         **session_defaults,
     )
     build_attendance_records(session)
+    log_admin_activity(
+        user,
+        'Created attendance session',
+        'AttendanceSession',
+        str(session),
+        f'{session.team_name} on {session.session_date}'
+    )
     return session
 
 
@@ -498,6 +507,12 @@ def get_booking_calendar_style(court_name):
 
 
 def build_booking_calendar(bookings, manageable_booking_ids, week_start):
+    """
+    Build the weekly booking calendar.
+    This function creates the day.events list used by booking.html.
+    """
+    bookings = list(bookings)
+
     week_days = []
     for day_offset in range(7):
         current_day = week_start + timedelta(days=day_offset)
@@ -511,21 +526,30 @@ def build_booking_calendar(bookings, manageable_booking_ids, week_start):
 
     day_lookup = {day['date']: day for day in week_days}
     total_minutes = (BOOKING_CALENDAR_END_HOUR - BOOKING_CALENDAR_START_HOUR) * 60
+    calendar_start_minutes = BOOKING_CALENDAR_START_HOUR * 60
+    calendar_end_minutes = BOOKING_CALENDAR_END_HOUR * 60
 
     for booking in bookings:
         booking_day = day_lookup.get(booking.date)
-        if not booking_day:
+        if booking_day is None:
             continue
 
-        start_minutes = (booking.start_time.hour * 60 + booking.start_time.minute) - (BOOKING_CALENDAR_START_HOUR * 60)
-        end_minutes = (booking.end_time.hour * 60 + booking.end_time.minute) - (BOOKING_CALENDAR_START_HOUR * 60)
-        top_offset = max(0, (start_minutes / 60) * BOOKING_CALENDAR_HOUR_HEIGHT)
-        height = max(52, ((end_minutes - start_minutes) / 60) * BOOKING_CALENDAR_HOUR_HEIGHT)
+        start_minutes_from_day_start = booking.start_time.hour * 60 + booking.start_time.minute
+        end_minutes_from_day_start = booking.end_time.hour * 60 + booking.end_time.minute
+
+        if end_minutes_from_day_start <= calendar_start_minutes or start_minutes_from_day_start >= calendar_end_minutes:
+            continue
+
+        visible_start = max(start_minutes_from_day_start, calendar_start_minutes)
+        visible_end = min(end_minutes_from_day_start, calendar_end_minutes)
+
+        top_offset = ((visible_start - calendar_start_minutes) / 60) * BOOKING_CALENDAR_HOUR_HEIGHT
+        height = max(52, ((visible_end - visible_start) / 60) * BOOKING_CALENDAR_HOUR_HEIGHT)
         style = get_booking_calendar_style(booking.court)
 
         booking_day['events'].append({
             'id': booking.id,
-            'title': booking.purpose,
+            'title': booking.purpose or 'Team practice',
             'team_name': booking.team_name,
             'court': booking.court,
             'coach_label': booking.coach.get_full_name() or booking.coach.username,
@@ -570,7 +594,7 @@ def build_booking_calendar(bookings, manageable_booking_ids, week_start):
         'days': week_days,
         'time_labels': time_labels,
         'hour_lines': hour_lines,
-        'column_height': total_minutes / 60 * BOOKING_CALENDAR_HOUR_HEIGHT,
+        'column_height': (total_minutes / 60) * BOOKING_CALENDAR_HOUR_HEIGHT,
         'legend': legend,
     }
 
@@ -692,19 +716,46 @@ def build_team_statistics(players_queryset, selected_team):
     active_players = sum(1 for player in players if player.status == 'Active')
 
     if total_players:
-        total_aces = sum(player.total_aces for player in players)
-        total_blocks = sum(player.total_blocks for player in players)
-        total_kills = sum(player.total_kills for player in players)
+        player_ids = [player.id for player in players]
+        match_totals = MatchStatistics.objects.filter(player_id__in=player_ids).aggregate(
+            total_points=models.Sum('points_scored'),
+            total_blocks=models.Sum('blocks'),
+            total_aces=models.Sum('aces'),
+            total_successful_serves=models.Sum('successful_serves'),
+            total_serve_attempts=models.Sum('serve_attempts'),
+            total_games=models.Count('id'),
+            total_wins=models.Sum(models.Case(
+                models.When(game_won=True, then=1),
+                default=0,
+                output_field=models.IntegerField(),
+            )),
+        )
+
+        total_aces = match_totals['total_aces'] if match_totals['total_aces'] is not None else sum(player.total_aces for player in players)
+        total_blocks = match_totals['total_blocks'] if match_totals['total_blocks'] is not None else sum(player.total_blocks for player in players)
+        total_kills = match_totals['total_points'] if match_totals['total_points'] is not None else sum(player.total_kills for player in players)
         total_receptions = sum(player.total_receptions for player in players)
         total_digs = sum(player.total_digs for player in players)
-        average_serve_percentage = round(
-            sum(float(player.serve_percentage) for player in players) / total_players,
-            2,
-        )
-        average_win_rate = round(
-            sum(float(player.win_rate) for player in players) / total_players,
-            2,
-        )
+
+        total_successful_serves = match_totals['total_successful_serves'] or 0
+        total_serve_attempts = match_totals['total_serve_attempts'] or 0
+        if total_serve_attempts:
+            average_serve_percentage = round((total_successful_serves / total_serve_attempts) * 100, 2)
+        else:
+            average_serve_percentage = round(
+                sum(float(player.serve_percentage) for player in players) / total_players,
+                2,
+            )
+
+        total_games = match_totals['total_games'] or 0
+        total_wins = match_totals['total_wins'] or 0
+        if total_games:
+            average_win_rate = round((total_wins / total_games) * 100, 2)
+        else:
+            average_win_rate = round(
+                sum(float(player.win_rate) for player in players) / total_players,
+                2,
+            )
     else:
         total_aces = 0
         total_blocks = 0
@@ -728,7 +779,6 @@ def build_team_statistics(players_queryset, selected_team):
         'average_serve_percentage': average_serve_percentage,
         'average_win_rate': average_win_rate,
     }
-
 
 SMARTTRAIN_ATTENDANCE_WINDOW = 8
 SMARTTRAIN_MATCH_WINDOW = 5
@@ -1717,6 +1767,13 @@ def attendance_view(request):
                     session.coach = request.user
                     session.save()
                     build_attendance_records(session)
+                    log_admin_activity(
+                        request.user,
+                        'Created attendance session',
+                        'AttendanceSession',
+                        str(session),
+                        f'{session.team_name} on {session.session_date}'
+                    )
                 return redirect(
                     f"{reverse('attendance')}?session={session.id}&team={session.team_name}&date={session.session_date.isoformat()}"
                 )
@@ -1736,6 +1793,14 @@ def attendance_view(request):
                     if submitted_status in valid_statuses:
                         record.status = submitted_status
                         record.save(update_fields=['status'])
+
+            log_admin_activity(
+                request.user,
+                'Updated attendance records',
+                'AttendanceSession',
+                str(session),
+                f'Attendance updated for {session.team_name} on {session.session_date}'
+            )
             return redirect(
                 f"{reverse('attendance')}?session={session.id}&team={session.team_name}&date={session.session_date.isoformat()}"
             )
@@ -1812,6 +1877,13 @@ def booking_view(request):
             booking = form.save(commit=False)
             booking.coach = request.user
             booking.save()
+            log_admin_activity(
+                request.user,
+                'Created booking',
+                'PracticeBooking',
+                str(booking),
+                f'{booking.team_name} on {booking.date} from {booking.start_time} to {booking.end_time}'
+            )
             booking_week_start = booking.date - timedelta(days=booking.date.weekday())
             return redirect(f"{reverse('booking')}?week_start={booking_week_start.isoformat()}")
     else:
@@ -1839,7 +1911,7 @@ def booking_view(request):
     booking_recommendations = build_booking_recommendations(
         team_name=recommended_team_name if can_create_booking else '',
     ) if can_create_booking else []
-    booking_calendar = build_booking_calendar(bookings, manageable_booking_ids, week_start)
+    booking_calendar = build_booking_calendar(list(bookings), manageable_booking_ids, week_start)
 
     return render(request, 'myapp1/booking.html', {
         'form': form,
@@ -1863,7 +1935,14 @@ def edit_booking(request, booking_id):
     if request.method == 'POST':
         form = PracticeBookingForm(request.POST, instance=booking)
         if form.is_valid():
-            form.save()
+            updated_booking = form.save()
+            log_admin_activity(
+                request.user,
+                'Updated booking',
+                'PracticeBooking',
+                str(updated_booking),
+                f'{updated_booking.team_name} on {updated_booking.date} from {updated_booking.start_time} to {updated_booking.end_time}'
+            )
             return redirect('booking')
     else:
         form = PracticeBookingForm(instance=booking)
@@ -1995,26 +2074,79 @@ def archive_team_view(request, team_id):
 def announcements_view(request):
     can_create_announcement = request.user.is_authenticated and user_is_coach(request.user)
 
-    # Get category filter from query params
     selected_category = request.GET.get('category', '')
 
     if request.method == 'POST':
         if not request.user.is_authenticated:
             return redirect('login')
-        if not user_is_coach(request.user):
-            raise PermissionDenied
 
-        form = AnnouncementForm(request.POST)
-        if form.is_valid():
-            announcement = form.save(commit=False)
-            announcement.author = request.user
-            announcement.save()
-            messages.success(request, 'Announcement shared successfully.')
+        action = request.POST.get('action', 'create_announcement')
+
+        if action == 'reply_announcement':
+            announcement = get_object_or_404(
+                Announcement,
+                id=request.POST.get('announcement_id'),
+                is_archived=False,
+            )
+            reply_message = request.POST.get('reply_message', '').strip()
+
+            if reply_message:
+                AnnouncementReply.objects.create(
+                    announcement=announcement,
+                    user=request.user,
+                    message=reply_message,
+                )
+                AnnouncementRead.objects.get_or_create(
+                    announcement=announcement,
+                    user=request.user,
+                )
+                log_admin_activity(
+                    request.user,
+                    'Replied to announcement',
+                    'Announcement',
+                    announcement.title,
+                    reply_message,
+                )
+                messages.success(request, 'Your reply was posted successfully.')
+            else:
+                messages.error(request, 'Please write a reply before submitting.')
+
             return redirect('announcements')
+
+        if action == 'create_announcement':
+            if not user_is_coach(request.user):
+                raise PermissionDenied
+
+            form = AnnouncementForm(request.POST)
+            if form.is_valid():
+                announcement = form.save(commit=False)
+                announcement.author = request.user
+                announcement.save()
+                log_admin_activity(
+                    request.user,
+                    'Created announcement',
+                    'Announcement',
+                    announcement.title,
+                    announcement.message,
+                )
+                messages.success(request, 'Announcement shared successfully.')
+                return redirect('announcements')
+        else:
+            form = AnnouncementForm()
     else:
         form = AnnouncementForm()
 
-    announcements = list(Announcement.objects.filter(is_archived=False).select_related('author'))
+    announcements_queryset = (
+        Announcement.objects
+        .filter(is_archived=False)
+        .select_related('author', 'author__profile')
+        .prefetch_related('replies__user', 'replies__user__profile')
+    )
+
+    if selected_category:
+        announcements_queryset = announcements_queryset.filter(category=selected_category)
+
+    announcements = list(announcements_queryset)
     read_announcement_ids = set()
 
     if request.user.is_authenticated and announcements:
@@ -2025,15 +2157,12 @@ def announcements_view(request):
             ).values_list('announcement_id', flat=True)
         )
 
-    # Apply category filter if selected
-    if selected_category:
-        announcements = announcements.filter(category=selected_category)
-
     for announcement in announcements:
         ensure_profile(announcement.author)
         announcement.is_read_by_user = announcement.id in read_announcement_ids
+        for reply in announcement.replies.all():
+            ensure_profile(reply.user)
 
-    # Get all categories for the filter dropdown
     category_choices = Announcement.CATEGORY_CHOICES
 
     return render(request, 'myapp1/announcements.html', {
@@ -2043,7 +2172,6 @@ def announcements_view(request):
         'selected_category': selected_category,
         'category_choices': category_choices,
     })
-
 
 @login_required
 def mark_announcement_read_view(request, announcement_id):
@@ -2073,7 +2201,14 @@ def edit_announcement_view(request, announcement_id):
     if request.method == 'POST':
         form = AnnouncementForm(request.POST, instance=announcement)
         if form.is_valid():
-            form.save()
+            updated_announcement = form.save()
+            log_admin_activity(
+                request.user,
+                'Updated announcement',
+                'Announcement',
+                updated_announcement.title,
+                updated_announcement.message,
+            )
             messages.success(request, 'Announcement updated successfully.')
             return redirect('announcements')
     else:
@@ -2097,9 +2232,52 @@ def archive_announcement_view(request, announcement_id):
     if request.method == 'POST':
         announcement.is_archived = True
         announcement.save(update_fields=['is_archived'])
+        log_admin_activity(
+            request.user,
+            'Archived announcement',
+            'Announcement',
+            announcement.title,
+            announcement.message,
+        )
         messages.success(request, 'Announcement archived.')
 
     return redirect('announcements')
+
+
+def build_attendance_dashboard_insights(team_name='all'):
+    sessions = AttendanceSession.objects.prefetch_related('records__player').order_by('-session_date', '-created_at')[:12]
+
+    total_records = 0
+    present_like = 0
+    late_count = 0
+    absent_count = 0
+    excused_count = 0
+
+    for session in sessions:
+        if team_name != 'all' and session.team_name != team_name:
+            continue
+
+        for record in session.records.all():
+            total_records += 1
+
+            if record.status in ['Present', 'Late']:
+                present_like += 1
+            if record.status == 'Late':
+                late_count += 1
+            if record.status == 'Absent':
+                absent_count += 1
+            if record.status == 'Excused':
+                excused_count += 1
+
+    attendance_rate = round((present_like / total_records) * 100) if total_records else 0
+
+    return {
+        'attendance_rate': attendance_rate,
+        'late_count': late_count,
+        'absent_count': absent_count,
+        'excused_count': excused_count,
+        'total_records': total_records,
+    }
 
 @login_required
 def dashboard_view(request):
@@ -2124,11 +2302,18 @@ def dashboard_view(request):
     team_stats_players_queryset = VoleyPlayer.objects.all()
     if selected_team != 'all':
         team_stats_players_queryset = team_stats_players_queryset.filter(team_name=selected_team)
+
     team_statistics = (
         build_team_statistics(team_stats_players_queryset, selected_team)
         if can_view_dashboard_filters
         else None
     )
+    attendance_dashboard_insights = (
+        build_attendance_dashboard_insights(selected_team)
+        if can_view_dashboard_filters
+        else None
+    )
+
     if can_view_dashboard_filters:
         if selected_player_id:
             selected_player = players_queryset.filter(id=selected_player_id).first()
@@ -2152,19 +2337,50 @@ def dashboard_view(request):
     }
 
     if selected_player:
+        match_totals = MatchStatistics.objects.filter(player=selected_player).aggregate(
+            total_points=models.Sum('points_scored'),
+            total_assists=models.Sum('assists'),
+            total_blocks=models.Sum('blocks'),
+            total_aces=models.Sum('aces'),
+            total_errors=models.Sum('errors'),
+            total_successful_serves=models.Sum('successful_serves'),
+            total_serve_attempts=models.Sum('serve_attempts'),
+            total_games=models.Count('id'),
+            total_wins=models.Sum(models.Case(
+                models.When(game_won=True, then=1),
+                default=0,
+                output_field=models.IntegerField(),
+            )),
+        )
+
+        total_successful_serves = match_totals['total_successful_serves'] or 0
+        total_serve_attempts = match_totals['total_serve_attempts'] or 0
+        if total_serve_attempts:
+            serve_percentage = round((total_successful_serves / total_serve_attempts) * 100, 2)
+        else:
+            serve_percentage = selected_player.serve_percentage
+
+        total_games = match_totals['total_games'] or 0
+        total_wins = match_totals['total_wins'] or 0
+        if total_games:
+            win_rate = round((total_wins / total_games) * 100, 2)
+        else:
+            win_rate = selected_player.win_rate
+
         dashboard_stats = {
-            'total_aces': selected_player.total_aces,
-            'total_blocks': selected_player.total_blocks,
-            'serve_percentage': selected_player.serve_percentage,
-            'win_rate': selected_player.win_rate,
-            'total_kills': selected_player.total_kills,
+            'total_aces': match_totals['total_aces'] if match_totals['total_aces'] is not None else selected_player.total_aces,
+            'total_blocks': match_totals['total_blocks'] if match_totals['total_blocks'] is not None else selected_player.total_blocks,
+            'serve_percentage': serve_percentage,
+            'win_rate': win_rate,
+            'total_kills': match_totals['total_points'] if match_totals['total_points'] is not None else selected_player.total_kills,
             'total_receptions': selected_player.total_receptions,
             'total_digs': selected_player.total_digs,
-            'service_aces': selected_player.service_aces,
+            'service_aces': match_totals['total_aces'] if match_totals['total_aces'] is not None else selected_player.service_aces,
             'player_name': selected_player.name,
             'player_position': selected_player.position,
         }
     else:
+
         dashboard_stats = {
             'total_aces': 0,
             'total_blocks': 0,
@@ -2191,11 +2407,17 @@ def dashboard_view(request):
                     game.coach = request.user
                     game.save()
                     build_game_lineup(game)
+                    log_admin_activity(
+                        request.user,
+                        'Created game',
+                        'Game',
+                        f'{game.team_name} vs {game.opponent}',
+                        f'{game.match_date} from {game.start_time} to {game.end_time}'
+                    )
                 messages.success(request, 'Game created successfully.')
                 return redirect('dashboard')
 
-    # --- Performance Gap Detection ---
-    # Compute team averages for match statistics if available
+    match_stats_qs = None
     team_averages = None
     if selected_player:
         match_stats_qs = MatchStatistics.objects.filter(player=selected_player)
@@ -2210,11 +2432,8 @@ def dashboard_view(request):
             }
         else:
             match_stats_qs = None
-    else:
-        match_stats_qs = None
 
     performance_gaps = get_player_performance_gaps(selected_player, match_stats_qs, team_averages) if selected_player else []
-    # --- End Performance Gap Detection ---
 
     selected_schedule_slot = None
     if game_form:
@@ -2243,11 +2462,13 @@ def dashboard_view(request):
         'team_choices': team_choices,
         'selected_team': selected_team,
         'player_choices': players_queryset,
-        'selected_player_id': str(selected_player_id) if selected_player_id else '',
+        'selected_player_id': str(selected_player.id) if selected_player else '',
         'dashboard_stats': dashboard_stats,
         'team_statistics': team_statistics,
+        'attendance_dashboard_insights': attendance_dashboard_insights,
         'performance_gaps': performance_gaps,
     })
+
 @login_required
 def cancel_game_view(request, game_id):
     if not user_is_coach(request.user):
@@ -2258,6 +2479,13 @@ def cancel_game_view(request, game_id):
     if request.method == 'POST':
         game.status = 'Cancelled'
         game.save(update_fields=['status'])
+        log_admin_activity(
+            request.user,
+            'Cancelled game',
+            'Game',
+            f'{game.team_name} vs {game.opponent}',
+            f'{game.match_date} at {game.start_time}'
+        )
         messages.success(request, 'Game cancelled successfully.')
 
     return redirect('dashboard')
@@ -2271,7 +2499,16 @@ def delete_game_view(request, game_id):
     game = get_manageable_game(request, game_id)
 
     if request.method == 'POST':
+        game_label = f'{game.team_name} vs {game.opponent}'
+        game_details = f'{game.match_date} at {game.start_time}'
         game.delete()
+        log_admin_activity(
+            request.user,
+            'Deleted game',
+            'Game',
+            game_label,
+            game_details
+        )
         messages.success(request, 'Game deleted successfully.')
 
     return redirect('dashboard')
@@ -2290,6 +2527,13 @@ def edit_game_view(request, game_id):
             with transaction.atomic():
                 updated_game = form.save()
                 build_game_lineup(updated_game)
+                log_admin_activity(
+                    request.user,
+                    'Updated game',
+                    'Game',
+                    f'{updated_game.team_name} vs {updated_game.opponent}',
+                    f'{updated_game.match_date} from {updated_game.start_time} to {updated_game.end_time}'
+                )
             messages.success(request, 'Game details updated successfully.')
             return redirect('dashboard')
     else:
@@ -2609,6 +2853,49 @@ def court_visualization_view(request):
     })
 
 
+def update_player_totals_from_match_statistics(player):
+    totals = MatchStatistics.objects.filter(player=player).aggregate(
+        total_points=models.Sum('points_scored'),
+        total_blocks=models.Sum('blocks'),
+        total_aces=models.Sum('aces'),
+        total_successful_serves=models.Sum('successful_serves'),
+        total_serve_attempts=models.Sum('serve_attempts'),
+        total_games=models.Count('id'),
+        total_wins=models.Sum(models.Case(
+            models.When(game_won=True, then=1),
+            default=0,
+            output_field=models.IntegerField(),
+        )),
+    )
+
+    player.total_kills = totals['total_points'] or 0
+    player.total_blocks = totals['total_blocks'] or 0
+    player.total_aces = totals['total_aces'] or 0
+    player.service_aces = totals['total_aces'] or 0
+
+    total_successful_serves = totals['total_successful_serves'] or 0
+    total_serve_attempts = totals['total_serve_attempts'] or 0
+    if total_serve_attempts:
+        player.serve_percentage = round((total_successful_serves / total_serve_attempts) * 100, 2)
+    else:
+        player.serve_percentage = 0
+
+    total_games = totals['total_games'] or 0
+    total_wins = totals['total_wins'] or 0
+    if total_games:
+        player.win_rate = round((total_wins / total_games) * 100, 2)
+    else:
+        player.win_rate = 0
+
+    player.save(update_fields=[
+        'total_kills',
+        'total_blocks',
+        'total_aces',
+        'service_aces',
+        'serve_percentage',
+        'win_rate',
+    ])
+
 @login_required
 def match_statistics_view(request):
     """View to create or edit match statistics for a player."""
@@ -2617,13 +2904,35 @@ def match_statistics_view(request):
 
     stats_id = request.GET.get('id')
     stats_obj = None
+    old_player = None
+
     if stats_id:
         stats_obj = get_object_or_404(MatchStatistics, id=stats_id)
+        old_player = stats_obj.player
 
     if request.method == 'POST':
         form = MatchStatisticsForm(request.POST, instance=stats_obj)
         if form.is_valid():
-            form.save()
+            stats = form.save()
+            update_player_totals_from_match_statistics(stats.player)
+
+            if old_player and old_player.id != stats.player.id:
+                update_player_totals_from_match_statistics(old_player)
+
+            serve_percentage = stats.serve_percentage()
+            log_admin_activity(
+                request.user,
+                'Saved match statistics',
+                'MatchStatistics',
+                f'{stats.player.name} - {stats.game}',
+                (
+                    f'Points: {stats.points_scored}, Assists: {stats.assists}, '
+                    f'Blocks: {stats.blocks}, Aces: {stats.aces}, Errors: {stats.errors}, '
+                    f'Serves: {stats.successful_serves}/{stats.serve_attempts} '
+                    f'({serve_percentage}%), Won: {"Yes" if stats.game_won else "No"}'
+                )
+            )
+
             messages.success(request, 'Match statistics saved successfully.')
             return redirect('match_statistics_list')
     else:
@@ -2633,7 +2942,6 @@ def match_statistics_view(request):
         'form': form,
         'stats_obj': stats_obj,
     })
-
 
 @login_required
 def match_statistics_list_view(request):
@@ -2818,6 +3126,9 @@ def smarttrain_view(request):
     saved_plan_record = None
     plan_form = SmartTrainPlanForm()
 
+    # Saved drills are shown directly on SmartTrain so the coach can manually edit them.
+    saved_drills = Drill.objects.filter(created_by=request.user).order_by('-updated_at', '-created_at')
+
     if analysis_generated and selected_player:
         attendance_analysis = build_player_attendance_analysis(selected_player)
         attendance_overview = build_team_attendance_overview(selected_player.team_name)
@@ -2838,11 +3149,19 @@ def smarttrain_view(request):
                 plan_record.player = selected_player
                 plan_record.updated_by = request.user
                 plan_record.team_name = selected_player.team_name
-                plan_record.analysis_date = None
+                plan_record.analysis_date = timezone.localdate()
                 plan_record.attendance_summary = format_attendance_summary(attendance_analysis)
                 plan_record.performance_summary = format_performance_summary(performance_analysis)
                 plan_record.generated_plan = generated_plan
                 plan_record.save()
+                log_admin_activity(
+                    request.user,
+                    'Updated SmartTrain plan',
+                    'SmartTrainPlan',
+                    str(plan_record),
+                    f'Manual SmartTrain plan edit for {selected_player.name}',
+                )
+                messages.success(request, 'SmartTrain plan saved successfully.')
                 return redirect(
                     f"{reverse('smarttrain')}?team={selected_player.team_name}"
                     f"&player={selected_player.id}&generate=1"
@@ -2866,8 +3185,8 @@ def smarttrain_view(request):
         'generated_plan': generated_plan,
         'plan_form': plan_form,
         'saved_plan_record': saved_plan_record,
+        'saved_drills': saved_drills,
     })
-
 
 @login_required
 def ai_drill_review_view(request):
@@ -2887,6 +3206,13 @@ def ai_drill_review_view(request):
             drill.created_by = request.user
             drill.is_ai_generated = True
             drill.save()
+            log_admin_activity(
+                request.user,
+                'Saved drill',
+                'Drill',
+                drill.title,
+                'AI-generated drill saved'
+            )
             messages.success(request, 'Drill saved successfully!')
             return redirect('ai_drill_review')
     else:
@@ -2895,4 +3221,34 @@ def ai_drill_review_view(request):
     return render(request, 'myapp1/ai_drill_review.html', {
         'form': form,
         'ai_drill': ai_drill,
+    })
+
+
+@login_required
+def edit_drill_view(request, drill_id):
+    if not user_is_coach(request.user):
+        raise PermissionDenied
+
+    drill = get_object_or_404(Drill, id=drill_id, created_by=request.user)
+
+    if request.method == 'POST':
+        form = DrillForm(request.POST, instance=drill)
+        if form.is_valid():
+            updated_drill = form.save()
+            log_admin_activity(
+                request.user,
+                'Updated drill',
+                'Drill',
+                updated_drill.title,
+                'Manual drill edit'
+            )
+            messages.success(request, 'Drill updated successfully.')
+            return redirect('ai_drill_review')
+    else:
+        form = DrillForm(instance=drill)
+
+    return render(request, 'myapp1/drill_form.html', {
+        'form': form,
+        'drill': drill,
+        'title': 'Edit Drill',
     })

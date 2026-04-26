@@ -2279,3 +2279,236 @@ a {
         position: absolute;
     }
 }
+
+/* === Booking calendar visibility fix === */
+.weekly-calendar-day-column {
+    position: relative;
+    min-height: 832px;
+    overflow: visible;
+}
+
+.weekly-calendar-time-column {
+    min-height: 832px;
+}
+
+.weekly-calendar-column-hitbox {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    cursor: crosshair;
+}
+
+.calendar-booking-block {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    min-height: 40px;
+    z-index: 5;
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.calendar-booking-block strong,
+.calendar-booking-block span {
+    display: block;
+    position: relative;
+    z-index: 6;
+}
+
+/* =========================================================
+   FINAL BOOKING CALENDAR FIX
+   Keeps saved bookings visible as colored blocks on calendar
+   ========================================================= */
+.weekly-calendar-shell {
+    overflow-x: auto;
+    overflow-y: visible;
+}
+
+.weekly-calendar-grid {
+    position: relative;
+}
+
+.weekly-calendar-time-column,
+.weekly-calendar-day-column {
+    position: relative;
+    min-height: 832px;
+}
+
+.weekly-calendar-day-column {
+    overflow: visible;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.weekly-calendar-hour-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.07);
+    z-index: 0;
+}
+
+.weekly-calendar-column-hitbox {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    cursor: crosshair;
+    background: transparent;
+}
+
+.calendar-booking-block {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    min-height: 44px;
+    border-radius: 16px;
+    padding: 10px 10px;
+    z-index: 50;
+    opacity: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-decoration: none;
+    overflow: hidden;
+    pointer-events: auto;
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.25);
+    border: 2px solid rgba(255, 255, 255, 0.35);
+}
+
+.calendar-booking-block strong,
+.calendar-booking-block span {
+    display: block;
+    position: relative;
+    z-index: 51;
+    line-height: 1.2;
+}
+
+.calendar-booking-block strong {
+    margin-bottom: 5px;
+    font-size: 0.9rem;
+}
+
+.calendar-booking-block span {
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.calendar-booking-main {
+    background: #F7D84A !important;
+    color: #173D7A !important;
+}
+
+.calendar-booking-practice {
+    background: #5E89E5 !important;
+    color: #ffffff !important;
+}
+
+.calendar-booking-training {
+    background: #63C165 !important;
+    color: #173D7A !important;
+}
+
+/* =========================================================
+   ABSOLUTE FINAL BOOKING CALENDAR VISIBILITY OVERRIDE
+   Put this at the very end of style.css.
+   ========================================================= */
+.weekly-calendar-shell {
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+}
+
+.weekly-calendar-grid {
+    min-width: 980px !important;
+    display: grid !important;
+    grid-template-columns: 88px repeat(7, minmax(120px, 1fr)) !important;
+}
+
+.weekly-calendar-time-column,
+.weekly-calendar-day-column {
+    position: relative !important;
+    min-height: 832px !important;
+    overflow: visible !important;
+}
+
+.weekly-calendar-hour-line {
+    position: absolute !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 1px !important;
+    background: rgba(255, 255, 255, 0.09) !important;
+    z-index: 0 !important;
+}
+
+.weekly-calendar-time-label {
+    position: absolute !important;
+    left: 0 !important;
+    right: 0 !important;
+    transform: translateY(-50%) !important;
+    text-align: right !important;
+    padding-right: 12px !important;
+    color: rgba(255, 255, 255, 0.65) !important;
+    font-size: 0.95rem !important;
+}
+
+.weekly-calendar-column-hitbox {
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 1 !important;
+    cursor: crosshair !important;
+    background: transparent !important;
+}
+
+.calendar-booking-block {
+    position: absolute !important;
+    left: 8px !important;
+    right: 8px !important;
+    min-height: 44px !important;
+    border-radius: 16px !important;
+    padding: 10px !important;
+    z-index: 9999 !important;
+    opacity: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    text-decoration: none !important;
+    overflow: hidden !important;
+    pointer-events: auto !important;
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35) !important;
+    border: 2px solid rgba(255, 255, 255, 0.45) !important;
+}
+
+.calendar-booking-block strong,
+.calendar-booking-block span {
+    display: block !important;
+    position: relative !important;
+    z-index: 10000 !important;
+    line-height: 1.2 !important;
+}
+
+.calendar-booking-block strong {
+    margin-bottom: 5px !important;
+    font-size: 0.9rem !important;
+}
+
+.calendar-booking-block span {
+    font-size: 0.8rem !important;
+    font-weight: 700 !important;
+}
+
+.calendar-booking-main,
+.calendar-booking-block.calendar-booking-main {
+    background: #F7D84A !important;
+    color: #173D7A !important;
+}
+
+.calendar-booking-practice,
+.calendar-booking-block.calendar-booking-practice {
+    background: #5E89E5 !important;
+    color: #ffffff !important;
+}
+
+.calendar-booking-training,
+.calendar-booking-block.calendar-booking-training {
+    background: #63C165 !important;
+    color: #173D7A !important;
+}

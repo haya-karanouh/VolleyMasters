@@ -12,7 +12,7 @@
         {% if can_create_announcement %}
         <p class="players-page-subtitle">Create updates, schedule changes, and reminders for your team.</p>
         {% else %}
-        <p class="players-page-subtitle">View updates, schedule changes, and reminders shared with your team.</p>
+        <p class="players-page-subtitle">View updates, schedule changes, reminders, and reply to announcements.</p>
         {% endif %}
 
         <div class="two-column-layout">
@@ -33,6 +33,7 @@
 
                 <form method="post" class="auth-form announcement-form">
                     {% csrf_token %}
+                    <input type="hidden" name="action" value="create_announcement">
 
                     {% if form.non_field_errors %}
                     <div class="form-errors">
@@ -136,13 +137,59 @@
                             {% endif %}
                         {% endif %}
 
-                    {% if announcement.author == request.user %}
+                        {% if announcement.author == request.user %}
                         <a href="{% url 'edit_announcement' announcement.id %}" class="small-outline-btn">Edit</a>
                         <form method="post" action="{% url 'archive_announcement' announcement.id %}">
                             {% csrf_token %}
                             <button type="submit" class="small-outline-btn archive-btn">Archive</button>
                         </form>
-                    {% endif %}
+                        {% endif %}
+                    </div>
+
+                    <div class="section-block" style="margin-top: 18px;">
+                        <h4 class="section-title" style="font-size: 1.4rem;">Replies</h4>
+
+                        {% if announcement.replies.all %}
+                        <div class="session-list">
+                            {% for reply in announcement.replies.all %}
+                            <div class="session-item booking-item">
+                                <div>
+                                    <strong>{{ reply.user.get_full_name|default:reply.user.username }}</strong>
+                                    <p class="announcement-meta" style="margin-bottom: 6px;">
+                                        {{ reply.created_at|date:"F j, Y" }} at {{ reply.created_at|time:"g:i A" }}
+                                    </p>
+                                    <p>{{ reply.message }}</p>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <p class="players-page-subtitle" style="margin-bottom: 12px;">No replies yet.</p>
+                        {% endif %}
+
+                        {% if request.user.is_authenticated %}
+                        <form method="post" class="auth-form announcement-form" style="margin-top: 14px;">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="reply_announcement">
+                            <input type="hidden" name="announcement_id" value="{{ announcement.id }}">
+
+                            <div class="form-group">
+                                <label for="reply-{{ announcement.id }}">Reply to this announcement</label>
+                                <textarea
+                                    id="reply-{{ announcement.id }}"
+                                    name="reply_message"
+                                    class="vm-input"
+                                    rows="3"
+                                    placeholder="Write your response here..."
+                                    required
+                                ></textarea>
+                            </div>
+
+                            <button type="submit" class="small-outline-btn">Post Reply</button>
+                        </form>
+                        {% else %}
+                        <p class="players-page-subtitle">Log in to reply to this announcement.</p>
+                        {% endif %}
                     </div>
                 </div>
                 {% empty %}

@@ -1,0 +1,41 @@
+{% extends 'myapp1/base.html' %}
+
+{% block title %}Edit Drill - VolleyMasters{% endblock %}
+
+{% block body %}
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' %}
+
+    <main class="inner-page-content">
+        <h1 class="players-page-title">{{ title }}</h1>
+        <p class="players-page-subtitle">Manually update this drill.</p>
+
+        <section class="content-card">
+            <form method="post" class="auth-form">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="form-errors">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="{{ form.title.id_for_label }}">Title</label>
+                    {{ form.title }}
+                    {{ form.title.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.description.id_for_label }}">Description</label>
+                    {{ form.description }}
+                    {{ form.description.errors }}
+                </div>
+
+                <div class="player-form-actions">
+                    <button type="submit" class="vm-btn-outline auth-btn save-btn">Save Changes</button>
+                    <a href="{% url 'ai_drill_review' %}" class="vm-btn-outline">Cancel</a>
+                </div>
+            </form>
+        </section>
+    </main>
+</div>
+{% endblock %}

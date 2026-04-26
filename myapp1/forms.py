@@ -432,14 +432,6 @@ class VoleyPlayerForm(forms.ModelForm):
             'status',
             'salary',
             'contactPerson',
-            'total_aces',
-            'total_blocks',
-            'serve_percentage',
-            'win_rate',
-            'total_kills',
-            'total_receptions',
-            'total_digs',
-            'service_aces',
         ]
         widgets = {
             'name': forms.TextInput(attrs={'class': 'vm-input'}),
@@ -453,56 +445,46 @@ class VoleyPlayerForm(forms.ModelForm):
             'status': forms.Select(attrs={'class': 'vm-input'}),
             'salary': forms.NumberInput(attrs={'class': 'vm-input'}),
             'contactPerson': forms.TextInput(attrs={'class': 'vm-input'}),
-            'total_aces': forms.NumberInput(attrs={'class': 'vm-input'}),
-            'total_blocks': forms.NumberInput(attrs={'class': 'vm-input'}),
-            'serve_percentage': forms.NumberInput(attrs={'class': 'vm-input', 'step': '0.01'}),
-            'win_rate': forms.NumberInput(attrs={'class': 'vm-input', 'step': '0.01'}),
-            'total_kills': forms.NumberInput(attrs={'class': 'vm-input'}),
-            'total_receptions': forms.NumberInput(attrs={'class': 'vm-input'}),
-            'total_digs': forms.NumberInput(attrs={'class': 'vm-input'}),
-            'service_aces': forms.NumberInput(attrs={'class': 'vm-input'}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['team_name'].choices = get_team_choices()
         self.fields['dateJoined'].input_formats = ['%Y-%m-%d']
-
-
+        
 class MatchStatisticsForm(forms.ModelForm):
-    """Form for creating and editing match statistics."""
-    
     class Meta:
         model = MatchStatistics
-        fields = ['player', 'game', 'points_scored', 'assists', 'blocks', 'aces', 'errors']
+        fields = [
+            'player',
+            'game',
+            'points_scored',
+            'assists',
+            'blocks',
+            'aces',
+            'errors',
+            'successful_serves',
+            'serve_attempts',
+            'game_won',
+        ]
+
         widgets = {
             'player': forms.Select(attrs={'class': 'vm-input'}),
             'game': forms.Select(attrs={'class': 'vm-input'}),
-            'points_scored': forms.NumberInput(attrs={
-                'class': 'vm-input',
-                'min': '0',
-                'placeholder': '0'
-            }),
-            'assists': forms.NumberInput(attrs={
-                'class': 'vm-input',
-                'min': '0',
-                'placeholder': '0'
-            }),
-            'blocks': forms.NumberInput(attrs={
-                'class': 'vm-input',
-                'min': '0',
-                'placeholder': '0'
-            }),
-            'aces': forms.NumberInput(attrs={
-                'class': 'vm-input',
-                'min': '0',
-                'placeholder': '0'
-            }),
-            'errors': forms.NumberInput(attrs={
-                'class': 'vm-input',
-                'min': '0',
-                'placeholder': '0'
-            }),
+
+            'points_scored': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'assists': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'blocks': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'aces': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'errors': forms.NumberInput(attrs={'class': 'vm-input'}),
+
+            'successful_serves': forms.NumberInput(attrs={'class': 'vm-input'}),
+            'serve_attempts': forms.NumberInput(attrs={'class': 'vm-input'}),
+
+            'game_won': forms.RadioSelect(choices=[
+                (True, 'Yes'),
+                (False, 'No')
+            ])
         }
 
     def __init__(self, *args, **kwargs):

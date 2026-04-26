@@ -205,6 +205,27 @@ class AnnouncementRead(models.Model):
         return f"{self.user.username} read {self.announcement.title}"
 
 
+class AnnouncementReply(models.Model):
+    announcement = models.ForeignKey(
+        Announcement,
+        on_delete=models.CASCADE,
+        related_name='replies',
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='announcement_replies',
+    )
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f"{self.user.username} replied to {self.announcement.title}"
+
+
 class AttendanceSession(models.Model):
     coach = models.ForeignKey(User, on_delete=models.CASCADE, related_name='attendance_sessions')
     team_name = models.CharField(max_length=50)
@@ -286,9 +307,7 @@ class GameLineup(models.Model):
     def __str__(self):
         return f"{self.game} - {self.player.name}"
 
-
 class MatchStatistics(models.Model):
-    """Model for recording detailed match statistics for players."""
     player = models.ForeignKey(
         VoleyPlayer,
         on_delete=models.CASCADE,
@@ -299,13 +318,24 @@ class MatchStatistics(models.Model):
         on_delete=models.CASCADE,
         related_name='player_statistics'
     )
+
     points_scored = models.PositiveIntegerField(default=0)
     assists = models.PositiveIntegerField(default=0)
     blocks = models.PositiveIntegerField(default=0)
     aces = models.PositiveIntegerField(default=0)
     errors = models.PositiveIntegerField(default=0)
+
+    successful_serves = models.PositiveIntegerField(default=0)
+    serve_attempts = models.PositiveIntegerField(default=0)
+    game_won = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def serve_percentage(self):
+        if self.serve_attempts == 0:
+            return 0
+        return round((self.successful_serves / self.serve_attempts) * 100, 2)
 
     class Meta:
         ordering = ['-game__match_date', 'player__name']
@@ -313,6 +343,7 @@ class MatchStatistics(models.Model):
 
     def __str__(self):
         return f"{self.player.name} - {self.game} ({self.points_scored} pts)"
+
 
 class Drill(models.Model):
     """A volleyball drill, either AI-generated or coach-created."""

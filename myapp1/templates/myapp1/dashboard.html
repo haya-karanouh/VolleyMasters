@@ -86,6 +86,41 @@
             </div>
         </div>
 
+        {% if attendance_dashboard_insights %}
+        <section class="section-block">
+            <div class="section-title-row">
+                <h2 class="section-title">Attendance Insights</h2>
+                <span class="small-pill active-pill">Latest Sessions</span>
+            </div>
+
+            <div class="stats-grid four-cols">
+                <div class="stat-box">
+                    <span class="stat-label">Attendance Rate</span>
+                    <h3>{{ attendance_dashboard_insights.attendance_rate }}%</h3>
+                    <p>Present and late players counted as attended</p>
+                </div>
+
+                <div class="stat-box">
+                    <span class="stat-label">Late Arrivals</span>
+                    <h3>{{ attendance_dashboard_insights.late_count }}</h3>
+                    <p>Total late records</p>
+                </div>
+
+                <div class="stat-box">
+                    <span class="stat-label">Absences</span>
+                    <h3>{{ attendance_dashboard_insights.absent_count }}</h3>
+                    <p>Total absent records</p>
+                </div>
+
+                <div class="stat-box">
+                    <span class="stat-label">Records Checked</span>
+                    <h3>{{ attendance_dashboard_insights.total_records }}</h3>
+                    <p>Attendance records included</p>
+                </div>
+            </div>
+        </section>
+        {% endif %}
+
         {% if performance_gaps %}
         <section class="section-block">
             <div class="section-title-row">

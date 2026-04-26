@@ -4,16 +4,14 @@
 {% block title %}{{ title|default:"Add Match Statistics" }} - VolleyMasters{% endblock %}
 
 {% block body %}
-<div class="auth-page">
-    <div class="auth-box form-box-wide">
-        <div class="auth-logo-panel">
-            <img src="{% static 'myapp1/images/volley-masters-logo.png' %}" alt="VolleyMasters" class="auth-logo">
-        </div>
+<div class="app-page">
+    {% include 'myapp1/includes/app_topbar.html' %}
 
-        <div class="auth-form-panel">
-            <h1 class="auth-title left-title">{{ title|default:"Add Match Statistics" }}</h1>
-            <p class="auth-subtitle left-subtitle">Record player performance for a specific match</p>
+    <main class="inner-page-content">
+        <h1 class="players-page-title">{{ title|default:"Add Match Statistics" }}</h1>
+        <p class="players-page-subtitle">Record player performance for a specific match</p>
 
+        <section class="content-card">
             <form method="post" class="auth-form player-form-custom">
                 {% csrf_token %}
 
@@ -30,7 +28,7 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="{{ form.game.id_for_label }}">Game/Match</label>
+                    <label for="{{ form.game.id_for_label }}">Game</label>
                     {{ form.game }}
                     {{ form.game.errors }}
                 </div>
@@ -65,12 +63,38 @@
                     {{ form.errors.errors }}
                 </div>
 
+                <div class="form-group">
+                    <label for="{{ form.successful_serves.id_for_label }}">Successful Serves</label>
+                    {{ form.successful_serves }}
+                    {{ form.successful_serves.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.serve_attempts.id_for_label }}">Total Serve Attempts</label>
+                    {{ form.serve_attempts }}
+                    {{ form.serve_attempts.errors }}
+                </div>
+
+                <div class="form-group">
+                    <label>Did the team win this match?</label>
+                    <div class="radio-row">
+                        {{ form.game_won }}
+                    </div>
+                    {{ form.game_won.errors }}
+                </div>
+
                 <div class="player-form-actions">
                     <button type="submit" class="vm-btn-outline auth-btn save-btn">Save Statistics</button>
                     <a href="{% url 'match_statistics_list' %}" class="vm-btn-outline auth-btn cancel-btn">Cancel</a>
                 </div>
             </form>
-        </div>
-    </div>
+        </section>
+    </main>
+
+    {% include 'myapp1/includes/menu_overlay.html' with active_page='match_statistics' %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+{% include 'myapp1/includes/menu_script.html' %}
 {% endblock %}
