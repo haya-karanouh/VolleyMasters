@@ -26,6 +26,8 @@ from .models import (
     AnnouncementReply,
     AttendanceRecord,
     AttendanceSession,
+    ChatMessage,
+    ChatThread,
     Court,
     Drill,
     Game,
@@ -41,6 +43,7 @@ from .models import (
 from .forms import (
     AnnouncementForm,
     AttendanceSessionForm,
+    ChatMessageForm,
     CourtForm,
     EmailAuthenticationForm,
     GameForm,
@@ -129,6 +132,20 @@ def redirect_pending_users(view_func):
     return wrapped
 
 
+def get_user_managed_team_names(user):
+    if not user.is_authenticated:
+        return set()
+    if user_is_admin(user):
+        return set(VoleyPlayer.objects.exclude(team_name='').values_list('team_name', flat=True).distinct())
+
+    profile = ensure_profile(user)
+    if profile.role != 'Coach':
+        return set()
+    if profile.team_name:
+        return {profile.team_name}
+    return set()
+
+
 def get_user_chat_team_names(user):
     if not user.is_authenticated:
         return set()
@@ -194,6 +211,20 @@ def get_or_create_direct_chat_thread(user_one, user_two, related_announcement=No
         thread.related_announcement = related_announcement
         thread.save(update_fields=['related_announcement'])
 
+    return thread
+
+
+def ensure_team_chat_thread(team_name):
+    thread, _ = ChatThread.objects.get_or_create(
+        thread_type='team',
+        team_name=team_name,
+        defaults={
+            'title': f'{team_name} Team Chat',
+        },
+    )
+    if thread.title != f'{team_name} Team Chat':
+        thread.title = f'{team_name} Team Chat'
+        thread.save(update_fields=['title'])
     return thread
 
 

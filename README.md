@@ -33,6 +33,8 @@ The platform is organized around a single active Django app, `myapp1`, and uses 
 mysite1/
 ├── manage.py
 ├── requirements.txt
+├── docker-compose.yml
+├── .dockerignore
 ├── db.sqlite3
 ├── media/
 ├── mysite1/
@@ -160,6 +162,71 @@ Local URL:
 http://127.0.0.1:8000/
 ```
 
+## Run with Docker
+
+All Docker commands should be run from the folder that contains `manage.py`, `Dockerfile`, and `docker-compose.yml`.
+
+### 1. Open the project folder
+
+```bash
+cd VolleyMasters/mysite1
+```
+
+### 2. Build and start the website
+
+```bash
+docker compose up --build
+```
+
+What this does:
+- builds the Django container from the local `Dockerfile`
+- applies database migrations automatically on startup
+- starts Django on `0.0.0.0:8000`
+
+### 3. Open the website
+
+```text
+http://localhost:8000/
+```
+
+### 4. Run migrations manually inside Docker
+
+If needed, open a new terminal in the same project folder and run:
+
+```bash
+docker compose exec web python manage.py migrate
+```
+
+### 5. Seed the demo users inside Docker
+
+```bash
+docker compose exec web python manage.py seed_demo_users
+```
+
+If a fuller demo dataset is preferred:
+
+```bash
+docker compose exec web python manage.py seed_demo_data
+```
+
+To reset and recreate the demo dataset:
+
+```bash
+docker compose exec web python manage.py seed_demo_data --reset-demo
+```
+
+### 6. Create a Django superuser inside Docker
+
+```bash
+docker compose exec web python manage.py createsuperuser
+```
+
+### 7. Stop the container
+
+```bash
+docker compose down
+```
+
 ## Sample Accounts
 
 If `python manage.py seed_demo_users` has been run, the following accounts are available:
@@ -253,12 +320,53 @@ python manage.py migrate
 python manage.py check
 ```
 
+If using Docker, run:
+
+```bash
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py check
+```
+
 ### Sample accounts do not work
 
 Run:
 
 ```bash
 python manage.py seed_demo_users
+```
+
+If using Docker, run:
+
+```bash
+docker compose exec web python manage.py seed_demo_users
+```
+
+### Docker starts, but `localhost:8000` does not open
+
+Check that the container is running:
+
+```bash
+docker compose ps
+```
+
+Then inspect the container logs:
+
+```bash
+docker compose logs web
+```
+
+If the container stopped because of a migration or import error, fix the issue and rebuild:
+
+```bash
+docker compose up --build
+```
+
+### Docker command not found
+
+Make sure Docker Desktop or Docker Engine is installed and running before using:
+
+```bash
+docker compose up --build
 ```
 
 If a fully populated dataset is also needed:
@@ -284,4 +392,3 @@ This is expected. New signups are created with a `Pending` role and require admi
 - The active application is `myapp1`.
 - The current local development database is SQLite (`db.sqlite3`).
 - The included seeding commands are safe for repeated use and are intended to simplify evaluation and local testing.
-

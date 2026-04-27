@@ -402,6 +402,46 @@ class SmartTrainPlan(models.Model):
 
 from django.conf import settings
 
+
+class ChatThread(models.Model):
+    THREAD_TYPE_CHOICES = [
+        ('team', 'Team'),
+        ('direct', 'Direct'),
+    ]
+
+    title = models.CharField(max_length=120)
+    thread_type = models.CharField(max_length=20, choices=THREAD_TYPE_CHOICES)
+    team_name = models.CharField(max_length=50, blank=True)
+    participants = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='chat_threads', blank=True)
+    related_announcement = models.ForeignKey(
+        'Announcement',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='chat_threads',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', 'title']
+
+    def __str__(self):
+        return self.title
+
+
+class ChatMessage(models.Model):
+    thread = models.ForeignKey(ChatThread, on_delete=models.CASCADE, related_name='messages')
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='chat_messages')
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+
+    def __str__(self):
+        return f'{self.sender} in {self.thread}'
+
+
 class AnnouncementReply(models.Model):
     announcement = models.ForeignKey(
         'Announcement',

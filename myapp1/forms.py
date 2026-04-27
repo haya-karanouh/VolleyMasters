@@ -5,6 +5,7 @@ from django.contrib.auth.models import User
 from .models import (
     Announcement,
     AttendanceSession,
+    ChatMessage,
     Court,
     Game,
     MatchStatistics,
@@ -141,6 +142,21 @@ class EmailAuthenticationForm(AuthenticationForm):
             raise forms.ValidationError(self.INACTIVE_ACCOUNT_ERROR)
 
         return super().clean()
+
+
+class ChatMessageForm(forms.ModelForm):
+    class Meta:
+        model = ChatMessage
+        fields = ['body']
+        widgets = {
+            'body': forms.Textarea(
+                attrs={
+                    'class': 'vm-input',
+                    'rows': 4,
+                    'placeholder': 'Type your message...',
+                }
+            )
+        }
 
 
 class UserUpdateForm(forms.ModelForm):

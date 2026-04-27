@@ -1,7 +1,17 @@
 my_env/
+.venv/
+venv/
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+.Python
 db.sqlite3
 .git/
 .gitignore
+.DS_Store
 media/
+node_modules/
+*.sqlite3
+*.log
+.pytest_cache/
